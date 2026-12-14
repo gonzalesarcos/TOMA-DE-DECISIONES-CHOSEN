@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+
+    <!-- Fondo: Azul marino profundo -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B2A4A"/>
+      <stop offset="100%" stop-color="#0F1D35"/>
+    </linearGradient>
+
+    <!-- Gradiente dorado para el acento premium -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D4AF6A"/>
+      <stop offset="50%" stop-color="#C5A059"/>
+      <stop offset="100%" stop-color="#A07840"/>
+    </linearGradient>
+
+    <!-- Gradiente platino para la C -->
+    <linearGradient id="platinumGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EAEAEA"/>
+      <stop offset="100%" stop-color="#B0B5BC"/>
+    </linearGradient>
+
+    <!-- Gradiente platino diagonal para bordes del hexágono -->
+    <linearGradient id="hexBorderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C5A059" stop-opacity="1"/>
+      <stop offset="45%" stop-color="#EAEAEA" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#C5A059" stop-opacity="1"/>
+    </linearGradient>
+
+    <!-- Sombra suave interna -->
+    <filter id="innerShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="blur"/>
+      <feComposite in="blur" in2="SourceGraphic" operator="arithmetic" k2="-1" k3="1" result="shadow"/>
+      <feColorMatrix in="shadow" type="matrix" values="0 0 0 0 0.197  0 0 0 0 0.627  0 0 0 0 0.345  0 0 0 0.6 0" result="coloredShadow"/>
+      <feMerge><feMergeNode in="coloredShadow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <!-- Glow dorado suave para la C -->
+    <filter id="goldGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <!-- Clip para el fondo redondeado -->
+    <clipPath id="roundedClip">
+      <rect width="512" height="512" rx="110"/>
+    </clipPath>
+
+  </defs>
+
+  <!-- ══════════════════════════════ -->
+  <!-- FONDO PRINCIPAL                -->
+  <!-- ══════════════════════════════ -->
+  <rect width="512" height="512" rx="110" fill="url(#bgGrad)"/>
+
+  <!-- Textura sutil: líneas diagonales muy tenues -->
+  <rect width="512" height="512" rx="110" fill="none"
+    stroke="#EAEAEA" stroke-width="0.4" opacity="0.04"
+    stroke-dasharray="4 20"/>
+
+  <!-- Viñeta interna: círculo de luz central muy suave -->
+  <radialGradient id="centerLight" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#2A3F6A" stop-opacity="0.5"/>
+    <stop offset="100%" stop-color="#0F1D35" stop-opacity="0"/>
+  </radialGradient>
+  <rect width="512" height="512" rx="110" fill="url(#centerLight)"/>
+
+  <!-- ══════════════════════════════ -->
+  <!-- HEXÁGONO EXTERIOR (dorado)     -->
+  <!-- Hexágono flat-top centrado en 256,256 con radio 195 -->
+  <!-- ══════════════════════════════ -->
+  <!-- Vértices flat-top r=195: (256+195,256), (256+97.5,256+168.7), (256-97.5,256+168.7), (256-195,256), (256-97.5,256-168.7), (256+97.5,256-168.7) -->
+  <polygon
+    points="451,256  353.5,424.7  158.5,424.7  61,256  158.5,87.3  353.5,87.3"
+    fill="none"
+    stroke="url(#hexBorderGrad)"
+    stroke-width="5"
+    opacity="0.9"/>
+
+  <!-- ══════════════════════════════ -->
+  <!-- HEXÁGONO INTERIOR (platino)    -->
+  <!-- radio=155 -->
+  <!-- ══════════════════════════════ -->
+  <polygon
+    points="411,256  333.5,390.9  178.5,390.9  101,256  178.5,121.1  333.5,121.1"
+    fill="none"
+    stroke="url(#platinumGrad)"
+    stroke-width="1.5"
+    opacity="0.35"/>
+
+  <!-- ══════════════════════════════ -->
+  <!-- HEXÁGONO DE FONDO RELLENO      -->
+  <!-- interior ligeramente iluminado, radio=185 -->
+  <!-- ══════════════════════════════ -->
+  <polygon
+    points="441,256  343.5,407.3  148.5,407.3  71,256  148.5,104.7  343.5,104.7"
+    fill="#182238"
+    opacity="0.6"/>
+
+  <!-- ══════════════════════════════ -->
+  <!-- PUNTOS DE VÉRTICE DORADOS      -->
+  <!-- pequeños círculos en los 6 vértices del hex exterior -->
+  <!-- ══════════════════════════════ -->
+  <circle cx="451" cy="256" r="5" fill="url(#goldGrad)" opacity="0.9"/>
+  <circle cx="353.5" cy="424.7" r="5" fill="url(#goldGrad)" opacity="0.9"/>
+  <circle cx="158.5" cy="424.7" r="5" fill="url(#goldGrad)" opacity="0.9"/>
+  <circle cx="61" cy="256" r="5" fill="url(#goldGrad)" opacity="0.9"/>
+  <circle cx="158.5" cy="87.3" r="5" fill="url(#goldGrad)" opacity="0.9"/>
+  <circle cx="353.5" cy="87.3" r="5" fill="url(#goldGrad)" opacity="0.9"/>
+
+  <!-- ══════════════════════════════ -->
+  <!-- "C" MONOGRAMA — trazo continuo -->
+  <!-- C de CHOSEN: arco abierto a la derecha, tipografía geométrica -->
+  <!-- Centro 256,256  Grosor premium  -->
+  <!-- ══════════════════════════════ -->
+
+  <!-- Sombra / halo dorado detrás de la C -->
+  <path
+    d="M 340 185
+       A 110 110 0 1 0 340 327"
+    fill="none"
+    stroke="#C5A059"
+    stroke-width="52"
+    stroke-linecap="round"
+    opacity="0.18"
+    filter="url(#goldGlow)"/>
+
+  <!-- Barra superior de la C (platino) -->
+  <line x1="308" y1="168" x2="340" y2="168" stroke="url(#platinumGrad)" stroke-width="18" stroke-linecap="round" opacity="0.0"/>
+
+  <!-- La C principal — platino/gris claro, trazo grueso -->
+  <path
+    d="M 338 183
+       A 108 108 0 1 0 338 329"
+    fill="none"
+    stroke="url(#platinumGrad)"
+    stroke-width="38"
+    stroke-linecap="round"/>
+
+  <!-- La C — capa interior dorada (highlight) más delgada -->
+  <path
+    d="M 338 183
+       A 108 108 0 1 0 338 329"
+    fill="none"
+    stroke="url(#goldGrad)"
+    stroke-width="6"
+    stroke-linecap="round"
+    opacity="0.75"/>
+
+  <!-- Terminaciones de la C: pequeñas marcas horizontales (serif geométrico) -->
+  <!-- Punta superior -->
+  <line x1="295" y1="175" x2="340" y2="175"
+    stroke="url(#goldGrad)" stroke-width="12" stroke-linecap="round" opacity="0.9"/>
+  <!-- Punta inferior -->
+  <line x1="295" y1="337" x2="340" y2="337"
+    stroke="url(#goldGrad)" stroke-width="12" stroke-linecap="round" opacity="0.9"/>
+
+  <!-- ══════════════════════════════ -->
+  <!-- PUNTO DORADO CENTRAL           -->
+  <!-- pequeño detalle de precisión   -->
+  <!-- ══════════════════════════════ -->
+  <circle cx="256" cy="256" r="8" fill="url(#goldGrad)" opacity="0.5"/>
+  <circle cx="256" cy="256" r="3" fill="#EAEAEA" opacity="0.8"/>
+
+  <!-- ══════════════════════════════ -->
+  <!-- LÍNEAS DE PRECISIÓN (detalle)  -->
+  <!-- líneas diagonales tenues que   -->
+  <!-- conectan los vértices internos -->
+  <!-- ══════════════════════════════ -->
+  <line x1="158.5" y1="121.1" x2="333.5" y2="390.9"
+    stroke="#C5A059" stroke-width="0.8" opacity="0.12"/>
+  <line x1="333.5" y1="121.1" x2="178.5" y2="390.9"
+    stroke="#C5A059" stroke-width="0.8" opacity="0.12"/>
+  <line x1="101" y1="256" x2="411" y2="256"
+    stroke="#C5A059" stroke-width="0.8" opacity="0.12"/>
+
+</svg>

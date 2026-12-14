@@ -1,0 +1,9 @@
+# Claves y variables de entorno
+.env
+.env.*
+
+# Archivos del sistema y temporales
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

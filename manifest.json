@@ -1,0 +1,18 @@
+﻿{
+  "name": "CHOSEN - Think Smart. Choose Right.",
+  "short_name": "CHOSEN",
+  "description": "Think Smart. Choose Right. The decision engine that quantifies the intangible.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#6366f1",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

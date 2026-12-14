@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <linearGradient id="innerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="16" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+  
+  <!-- Background Rounded Rect -->
+  <rect width="512" height="512" rx="128" fill="#0f172a" />
+  
+  <!-- Outer subtle pulse circle -->
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#6366f1" stroke-width="6" opacity="0.25" stroke-dasharray="12 12" />
+  
+  <!-- Medium circle -->
+  <circle cx="256" cy="256" r="145" fill="none" stroke="url(#bgGrad)" stroke-width="12" opacity="0.6" />
+  
+  <!-- Glowing Winner Main Circle -->
+  <circle cx="256" cy="256" r="95" fill="url(#bgGrad)" filter="url(#glow)" />
+  <circle cx="256" cy="256" r="80" fill="#0f172a" />
+  
+  <!-- Crown / Checkmark of the CHOSEN winner -->
+  <path d="M200 260 L240 300 L320 210" fill="none" stroke="#10b981" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+  
+  <!-- Top Sparkle / Crown indicator -->
+  <path d="M256 120 L264 142 L286 150 L264 158 L256 180 L248 158 L226 150 L248 142 Z" fill="#fbbf24" />
+</svg>

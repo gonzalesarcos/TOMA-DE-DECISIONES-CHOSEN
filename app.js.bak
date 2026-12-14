@@ -1,0 +1,2186 @@
+﻿// CHOSEN - Motor de Toma de Decisiones Inteligente
+// Versión 4.7: Think Smart. Choose Right. · Multi-idioma (ES/EN/PT/FR/DE/JA/ZH) · Botón sonido flotante · Exportación Visual · Redoble de Suspenso
+
+const STORAGE_KEY_USAGE = 'chosen_usage_stats';
+const STORAGE_KEY_SOUND = 'chosen_sound_enabled';
+const STORAGE_KEY_LANG = 'chosen_lang';
+
+// Estado global de la aplicación
+const state = {
+  currentStep: 1,
+  question: '',
+  criteria: [], // { id, name, weight, isDealbreaker }
+  options: [],  // { id, name, scores: {}, dealbreakers: {} }
+  results: [],
+  soundEnabled: localStorage.getItem(STORAGE_KEY_SOUND) !== '0',
+  usage: {
+    freeRemaining: 2,
+    isPro: false,
+    history: []
+  }
+};
+
+let selectedOptionTab = 0;
+
+// =========================================================================
+// SISTEMA DE INTERNACIONALIZACIÓN (ES / EN / PT)
+// =========================================================================
+const I18N = {
+  currentLang: localStorage.getItem(STORAGE_KEY_LANG) || 'es',
+
+  t(key) {
+    const lang = I18N.currentLang;
+    const entry = I18N.dict[key];
+    if (!entry) return key;
+    return entry[lang] || entry['es'] || key;
+  },
+
+  dict: {
+    // Slogan & Branding
+    slogan: {
+      es: 'Think Smart. Choose Right.',
+      en: 'Think Smart. Choose Right.',
+      pt: 'Think Smart. Choose Right.',
+      fr: 'Think Smart. Choose Right.',
+      de: 'Think Smart. Choose Right.',
+      ja: 'Think Smart. Choose Right.',
+      zh: 'Think Smart. Choose Right.'
+    },
+    footer_text: {
+      es: 'CHOSEN · Think Smart. Choose Right.',
+      en: 'CHOSEN · Think Smart. Choose Right.',
+      pt: 'CHOSEN · Think Smart. Choose Right.',
+      fr: 'CHOSEN · Think Smart. Choose Right.',
+      de: 'CHOSEN · Think Smart. Choose Right.',
+      ja: 'CHOSEN · Think Smart. Choose Right.',
+      zh: 'CHOSEN · Think Smart. Choose Right.'
+    },
+    sound_on:  { es: '🔊', en: '🔊', pt: '🔊', fr: '🔊', de: '🔊', ja: '🔊', zh: '🔊' },
+    sound_off: { es: '🔇', en: '🔇', pt: '🔇', fr: '🔇', de: '🔇', ja: '🔇', zh: '🔇' },
+    free_badge: { es: 'Gratis', en: 'Free', pt: 'Grátis', fr: 'Gratuit', de: 'Kostenlos', ja: '無料', zh: '免费' },
+    pro_badge:  { es: 'PRO ILIMITADO', en: 'UNLIMITED PRO', pt: 'PRO ILIMITADO', fr: 'PRO ILLIMITÉ', de: 'PRO UNBEGRENZT', ja: 'PRO 無制限', zh: 'PRO 无限' },
+    step1: { es: 'Pregunta',    en: 'Question',   pt: 'Pergunta',   fr: 'Question',  de: 'Frage',      ja: '質問',    zh: '问题' },
+    step2: { es: 'Criterios',   en: 'Criteria',   pt: 'Critérios',  fr: 'Critères',  de: 'Kriterien',  ja: '基準',    zh: '标准' },
+    step3: { es: 'Prioridades', en: 'Priorities', pt: 'Prioridades',fr: 'Priorités', de: 'Prioritäten',ja: '優先順位', zh: '优先级' },
+    step4: { es: 'Opciones',    en: 'Options',    pt: 'Opções',     fr: 'Options',   de: 'Optionen',   ja: '選択肢',  zh: '选项' },
+    step5: { es: 'Evaluación',  en: 'Evaluation', pt: 'Avaliação',  fr: 'Évaluation',de: 'Bewertung',  ja: '評価',    zh: '评估' },
+    step6: { es: 'Veredicto',   en: 'Verdict',    pt: 'Veredito',   fr: 'Verdict',   de: 'Urteil',     ja: '判定',    zh: '裁决' },
+    step1_title:       { es: '¿Cuál es tu dilema?', en: 'What is your dilemma?', pt: 'Qual é o seu dilema?', fr: 'Quel est votre dilemme?', de: 'Was ist dein Dilemma?', ja: 'あなたのジレンマは?', zh: '你的难题是什么?' },
+    step1_subtitle:    { es: 'Escribe o dicta la decisión que necesitas resolver con números.', en: 'Write or dictate the decision you need to resolve with numbers.', pt: 'Escreva ou dite a decisão que você precisa resolver com números.', fr: 'Écrivez ou dictez la décision que vous devez résoudre.', de: 'Schreib oder diktiere die Entscheidung, die du lösen musst.', ja: '解決すべき決断を書くか口述してください。', zh: '写下或口述您需要解决的决策。' },
+    step1_placeholder: { es: 'Escribe o dicta tu pregunta o dilema...', en: 'Write or dictate your question or dilemma...', pt: 'Escreva ou dite sua pergunta ou dilema...', fr: 'Écrivez ou dictez votre question...', de: 'Schreib oder diktiere deine Frage...', ja: '質問やジレンマを書くか口述してください...', zh: '写下或口述您的问题...' },
+    binary_warn_msg:   { es: 'Para un veredicto de alto valor, introduzca preguntas con 2 o más opciones.', en: 'For a high-value verdict, enter questions with 2 or more options.', pt: 'Para um veredito de alto valor, insira perguntas com 2 ou mais opções.', fr: 'Pour un verdict de haute valeur, posez des questions avec 2+ options.', de: 'Für ein hochwertiges Urteil bitte Fragen mit 2+ Optionen eingeben.', ja: '高価値の判定のため、2つ以上の選択肢がある質問を入力してください。', zh: '为获得高价值裁决，请输入包含2个或更多选项的问题。' },
+    btn_next_criteria: { es: 'Siguiente: Criterios ➔', en: 'Next: Criteria ➔', pt: 'Próximo: Critérios ➔', fr: 'Suivant: Critères ➔', de: 'Weiter: Kriterien ➔', ja: '次へ：基準 ➔', zh: '下一步：标准 ➔' },
+    step2_title:        { es: '¿Qué cosas importan?', en: 'What factors matter?', pt: 'O que importa para você?', fr: 'Quels facteurs comptent?', de: 'Was ist wichtig?', ja: '何が重要ですか?', zh: '什么因素重要?' },
+    step2_subtitle:     { es: 'Añade cada criterio y califica del 1 al 100% cuánto te importa.', en: 'Add each criterion and rate 1 to 100% how much it matters to you.', pt: 'Adicione cada critério e avalie de 1 a 100% o quanto importa.', fr: 'Ajoutez chaque critère et évaluez de 1 à 100% son importance.', de: 'Füge Kriterien hinzu und bewerte von 1 bis 100%.', ja: '各基準を追加し、重要度を1〜100%で評価してください。', zh: '添加每个标准并评分1到100%的重要性。' },
+    step2_ai_btn:       { es: '✨ Sugerir Criterios con IA para', en: '✨ Suggest Criteria with AI for', pt: '✨ Sugerir Critérios com IA para', fr: '✨ Suggérer des Critères IA pour', de: '✨ KI-Kriterien vorschlagen für', ja: '✨ AIで基準を提案する：', zh: '✨ AI建议标准：' },
+    step2_placeholder:  { es: 'Escribe o dicta un criterio...', en: 'Write or dictate a criterion...', pt: 'Escreva ou dite um critério...', fr: 'Écrivez ou dictez un critère...', de: 'Schreib oder diktiere ein Kriterium...', ja: '基準を書くか口述してください...', zh: '写下或口述标准...' },
+    btn_add:            { es: '＋ Añadir', en: '＋ Add', pt: '＋ Adicionar', fr: '＋ Ajouter', de: '＋ Hinzufügen', ja: '＋ 追加', zh: '＋ 添加' },
+    dealbreaker_label:  { es: 'No Negociable', en: 'Dealbreaker', pt: 'Innegociável', fr: 'Rédhibitoire', de: 'Nicht verhandelbar', ja: '絶対条件', zh: '不可妥协' },
+    empty_criteria:     { es: 'No hay criterios todavía. Escribe o dicta el primero arriba o usa el botón de IA.', en: 'No criteria yet. Write or dictate the first one above or use the AI button.', pt: 'Ainda não há critérios. Escreva o primeiro acima ou use a IA.', fr: "Aucun critère encore. Écrivez le premier ou utilisez l'IA.", de: 'Noch keine Kriterien. Schreibe das erste oder nutze die KI.', ja: 'まだ基準がありません。最初のものを上に書くかAIを使ってください。', zh: '还没有标准。在上面写第一个或使用AI。' },
+    btn_back:           { es: '⬅ Volver', en: '⬅ Back', pt: '⬅ Voltar', fr: '⬅ Retour', de: '⬅ Zurück', ja: '⬅ 戻る', zh: '⬅ 返回' },
+    btn_next_prioritize:{ es: 'Siguiente: Priorizar ➔', en: 'Next: Prioritize ➔', pt: 'Próximo: Priorizar ➔', fr: 'Suivant: Prioriser ➔', de: 'Weiter: Priorisieren ➔', ja: '次へ：優先順位 ➔', zh: '下一步：优先级 ➔' },
+    step3_title:    { es: 'Arrastra para Priorizar', en: 'Drag to Prioritize', pt: 'Arraste para Priorizar', fr: 'Glissez pour Prioriser', de: 'Ziehen zum Priorisieren', ja: 'ドラッグして優先順位付け', zh: '拖动以设置优先级' },
+    step3_subtitle: { es: 'Mueve hacia arriba o abajo con el dedo, ratón o botones. El de arriba (#1) es tu máxima prioridad.', en: 'Move up or down. The top one (#1) is your highest priority.', pt: 'Mova para cima ou para baixo. O topo (#1) é sua prioridade máxima.', fr: 'Déplacez vers le haut ou le bas. Le premier (#1) est la priorité maximale.', de: 'Bewege nach oben oder unten. Der erste (#1) ist die höchste Priorität.', ja: '上下に移動してください。一番上(#1)が最高優先度です。', zh: '上下移动。最顶部(#1)是您的最高优先级。' },
+    move_label:     { es: 'MOVER', en: 'MOVE', pt: 'MOVER', fr: 'DÉPLACER', de: 'VERSCHIEBEN', ja: '移動', zh: '移动' },
+    btn_next_options:{ es: 'Siguiente: Opciones ➔', en: 'Next: Options ➔', pt: 'Próximo: Opções ➔', fr: 'Suivant: Options ➔', de: 'Weiter: Optionen ➔', ja: '次へ：選択肢 ➔', zh: '下一步：选项 ➔' },
+    step4_title:       { es: '¿Qué opciones hay?', en: 'What are the options?', pt: 'Quais são as opções?', fr: 'Quelles sont les options?', de: 'Was sind die Optionen?', ja: '選択肢は何ですか?', zh: '有哪些选项?' },
+    step4_subtitle:    { es: 'Añade las alternativas que deseas comparar y evaluar.', en: 'Add the alternatives you want to compare and evaluate.', pt: 'Adicione as alternativas que deseja comparar e avaliar.', fr: 'Ajoutez les alternatives à comparer et évaluer.', de: 'Füge die Alternativen hinzu, die du vergleichen möchtest.', ja: '比較・評価したい代替案を追加してください。', zh: '添加您想比较和评估的替代选项。' },
+    step4_placeholder: { es: 'Escribe o dicta una opción...', en: 'Write or dictate an option...', pt: 'Escreva ou dite uma opção...', fr: 'Écrivez ou dictez une option...', de: 'Schreib oder diktiere eine Option...', ja: '選択肢を書くか口述してください...', zh: '写下或口述一个选项...' },
+    empty_options:     { es: 'No hay opciones agregadas aún. Añade la primera arriba.', en: 'No options added yet. Add the first one above.', pt: 'Nenhuma opção adicionada ainda. Adicione a primeira acima.', fr: 'Aucune option ajoutée. Ajoutez la première ci-dessus.', de: 'Noch keine Optionen. Füge die erste oben hinzu.', ja: 'まだ選択肢がありません。上に最初のものを追加してください。', zh: '还没有添加选项。在上面添加第一个。' },
+    btn_next_evaluate: { es: 'Siguiente: Evaluar ➔', en: 'Next: Evaluate ➔', pt: 'Próximo: Avaliar ➔', fr: 'Suivant: Évaluer ➔', de: 'Weiter: Bewerten ➔', ja: '次へ：評価 ➔', zh: '下一步：评估 ➔' },
+    step5_title:      { es: 'Evalua cada alternativa segun tus criterios.', en: 'Evaluate each alternative according to your criteria.', pt: 'Avalie cada alternativa segundo seus critérios.', fr: 'Évaluez chaque alternative selon vos critères.', de: 'Bewerte jede Alternative nach deinen Kriterien.', ja: '基準に従って各代替案を評価してください。', zh: '根据您的标准评估每个选项。' },
+    step5_subtitle:   { es: 'Mueve los puntos para cada opción. Si falla en un criterio obligatorio, márcala como No Aceptable.', en: 'Score points for each option. If it fails a mandatory criterion, mark it Unacceptable.', pt: 'Pontue cada opção. Se falhar em um critério obrigatório, marque como Não Aceitável.', fr: 'Évaluez chaque option. Si elle échoue à un critère obligatoire, marquez-la Non Acceptable.', de: 'Bewerte jede Option. Wenn sie ein Pflichtkriterium nicht erfüllt, markiere sie als nicht akzeptabel.', ja: '各選択肢を採点してください。必須基準に失敗した場合は「不可」としてマークしてください。', zh: '为每个选项评分。如果未达到必须标准，标记为不可接受。' },
+    evaluating_badge: { es: 'Evaluando:', en: 'Evaluating:', pt: 'Avaliando:', fr: 'Évaluation:', de: 'Bewertung:', ja: '評価中：', zh: '评估中：' },
+    mandatory_tag:    { es: 'Obligatorio', en: 'Mandatory', pt: 'Obrigatório', fr: 'Obligatoire', de: 'Pflicht', ja: '必須', zh: '必须' },
+    btn_unacceptable: { es: 'No Aceptable', en: 'Unacceptable', pt: 'Não Aceitável', fr: 'Non Acceptable', de: 'Nicht Akzeptabel', ja: '不可', zh: '不可接受' },
+    btn_disqualified: { es: '⛔ DESCALIFICADO', en: '⛔ DISQUALIFIED', pt: '⛔ DESQUALIFICADO', fr: '⛔ DISQUALIFIÉ', de: '⛔ DISQUALIFIZIERT', ja: '⛔ 失格', zh: '⛔ 取消资格' },
+    disqualified_msg: { es: 'Esta opción ha sido descalificada por fallar en este criterio.', en: 'This option was disqualified for failing this criterion.', pt: 'Esta opção foi desqualificada por falhar neste critério.', fr: 'Cette option a été disqualifiée pour ce critère.', de: 'Diese Option wurde wegen Nichterfüllung dieses Kriteriums disqualifiziert.', ja: 'この選択肢はこの基準を満たさなかったため失格になりました。', zh: '此选项因未达到此标准而被取消资格。' },
+    btn_final_verdict:{ es: 'VEREDICTO FINAL ➔', en: 'FINAL VERDICT ➔', pt: 'VEREDITO FINAL ➔', fr: 'VERDICT FINAL ➔', de: 'ENDURTEIL ➔', ja: '最終判定 ➔', zh: '最终裁决 ➔' },
+    suspense_badge: { es: 'CALCULANDO VEREDICTO', en: 'CALCULATING VERDICT', pt: 'CALCULANDO VEREDITO', fr: 'CALCUL DU VERDICT', de: 'URTEIL WIRD BERECHNET', ja: '判定計算中', zh: '正在计算裁决' },
+    suspense_title: { es: 'Definiendo el Ganador...', en: 'Determining the Winner...', pt: 'Definindo o Vencedor...', fr: 'Détermination du Gagnant...', de: 'Gewinner wird ermittelt...', ja: '勝者を決定中...', zh: '正在确定获胜者...' },
+    suspense_desc:  { es: 'Ponderando importancia matemática y círculos de valor.', en: 'Weighing mathematical importance and value circles.', pt: 'Ponderando importância matemática e círculos de valor.', fr: 'Pondération mathématique et cercles de valeur.', de: 'Mathematische Gewichtung und Wertkreise.', ja: '数学的重要度と価値円を計量中。', zh: '正在权衡数学重要性和价值圆。' },
+    step6_badge:         { es: 'VEREDICTO FINAL', en: 'FINAL VERDICT', pt: 'VEREDITO FINAL', fr: 'VERDICT FINAL', de: 'ENDURTEIL', ja: '最終判定', zh: '最终裁决' },
+    step6_title:         { es: 'VEREDICTO FINAL', en: 'FINAL VERDICT', pt: 'VEREDITO FINAL', fr: 'VERDICT FINAL', de: 'ENDURTEIL', ja: '最終判定', zh: '最终裁决' },
+    step6_subtitle:      { es: 'El tamaño físico del círculo refleja exactamente el valor matemático de cada opción.', en: 'The physical size of each circle exactly reflects the mathematical value of each option.', pt: 'O tamanho físico do círculo reflete exatamente o valor matemático de cada opção.', fr: 'La taille du cercle reflète exactement la valeur mathématique de chaque option.', de: 'Die Kreisgröße spiegelt genau den mathematischen Wert jeder Option wider.', ja: '円の大きさは各選択肢の数学的価値を正確に反映しています。', zh: '圆的大小精确反映了每个选项的数学价值。' },
+    chosen_option_label: { es: 'Opción Elegida:', en: 'Chosen Option:', pt: 'Opção Escolhida:', fr: 'Option Choisie:', de: 'Gewählte Option:', ja: '選ばれた選択肢：', zh: '选定选项：' },
+    table_rank:   { es: 'Posición', en: 'Rank',   pt: 'Posição', fr: 'Rang',    de: 'Rang',   ja: '順位',    zh: '排名' },
+    table_option: { es: 'Opción',   en: 'Option', pt: 'Opção',   fr: 'Option',  de: 'Option', ja: '選択肢',  zh: '选项' },
+    table_simple: { es: 'Puntaje Simple', en: 'Simple Score', pt: 'Pontuação Simples', fr: 'Score Simple', de: 'Einfacher Score', ja: 'シンプルスコア', zh: '简单得分' },
+    table_woe:    { es: 'Puntaje WOE',   en: 'WOE Score',    pt: 'Pontuação WOE',    fr: 'Score WOE',    de: 'WOE-Score',      ja: 'WOEスコア',   zh: 'WOE得分' },
+    table_status:  { es: 'Estado',  en: 'Status', pt: 'Status', fr: 'Statut', de: 'Status', ja: 'ステータス', zh: '状态' },
+    status_winner: { es: 'Ganador', en: 'Winner', pt: 'Vencedor', fr: 'Gagnant', de: 'Gewinner', ja: '勝者', zh: '获胜者' },
+    status_valid:  { es: 'Válido',  en: 'Valid',  pt: 'Válido', fr: 'Valide', de: 'Gültig', ja: '有効', zh: '有效' },
+    btn_share_image:    { es: '📸 Compartir Imagen', en: '📸 Share Image Card', pt: '📸 Compartilhar Imagem', fr: '📸 Partager Image', de: '📸 Bild teilen', ja: '📸 画像を共有', zh: '📸 分享图片' },
+    btn_download_image: { es: '💾 Descargar PNG', en: '💾 Download PNG', pt: '💾 Baixar PNG', fr: '💾 Télécharger PNG', de: '💾 PNG herunterladen', ja: '💾 PNGダウンロード', zh: '💾 下载PNG' },
+    btn_whatsapp:  { es: '💬 WhatsApp', en: '💬 WhatsApp', pt: '💬 WhatsApp', fr: '💬 WhatsApp', de: '💬 WhatsApp', ja: '💬 WhatsApp', zh: '💬 WhatsApp' },
+    btn_twitter:   { es: '🐦 Compartir en X', en: '🐦 Share on X', pt: '🐦 Compartilhar no X', fr: '🐦 Partager sur X', de: '🐦 Auf X teilen', ja: '🐦 Xでシェア', zh: '🐦 分享到X' },
+    btn_pdf:       { es: '📄 Exportar PDF', en: '📄 Export PDF', pt: '📄 Exportar PDF', fr: '📄 Exporter PDF', de: '📄 PDF exportieren', ja: '📄 PDFエクスポート', zh: '📄 导出PDF' },
+    btn_new_decision:{ es: 'Nueva Decisión ＋', en: 'New Decision ＋', pt: 'Nova Decisão ＋', fr: 'Nouvelle Décision ＋', de: 'Neue Entscheidung ＋', ja: '新しい決断 ＋', zh: '新决策 ＋' }
+  }
+};
+
+// =========================================================================
+// CAMBIO DE IDIOMA
+// =========================================================================
+function changeLanguage(lang) {
+  if (!['es', 'en', 'pt', 'fr', 'de', 'ja', 'zh'].includes(lang)) return;
+  I18N.currentLang = lang;
+  localStorage.setItem('chosen_lang', lang);
+  const headerSlogan = document.getElementById('header-slogan');
+  if (headerSlogan) headerSlogan.innerText = I18N.t('slogan');
+  const footerSlogan = document.getElementById('footer-slogan');
+  if (footerSlogan) footerSlogan.innerText = I18N.t('footer_text');
+  const langSelect = document.getElementById('lang-select');
+  if (langSelect) langSelect.value = lang;
+  renderApp();
+}
+
+// =========================================================================
+// BOTÓN DE SONIDO FLOTANTE Y SISTEMA DE AUDIO (Web Audio API)
+// =========================================================================
+let audioCtx = null;
+
+function getAudioContext() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) audioCtx = new AudioContextClass();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playSound(type) {
+  if (!state.soundEnabled) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (type === 'click') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(600, now);
+      osc.frequency.exponentialRampToValueAtTime(300, now + 0.05);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    } else if (type === 'pop') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(450, now);
+      osc.frequency.exponentialRampToValueAtTime(750, now + 0.08);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } else if (type === 'victory') {
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((freq, i) => {
+        const noteOsc = ctx.createOscillator();
+        const noteGain = ctx.createGain();
+        noteOsc.connect(noteGain);
+        noteGain.connect(ctx.destination);
+        noteOsc.type = 'sine';
+        noteOsc.frequency.setValueAtTime(freq, now + i * 0.1);
+        noteGain.gain.setValueAtTime(0.18, now + i * 0.1);
+        noteGain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.35);
+        noteOsc.start(now + i * 0.1);
+        noteOsc.stop(now + i * 0.1 + 0.35);
+      });
+    }
+  } catch (err) {
+    console.warn('Audio notice:', err);
+  }
+}
+
+function playDrumRoll(durationMs = 2000, callback) {
+  let done = false;
+  const finish = () => {
+    if (!done) {
+      done = true;
+      if (typeof callback === 'function') callback();
+    }
+  };
+
+  // Temporizador de seguridad garantizado: SIEMPRE se ejecuta
+  setTimeout(finish, durationMs);
+
+  if (!state.soundEnabled) return;
+
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const startTime = ctx.currentTime;
+    const totalHits = 24;
+
+    for (let i = 0; i < totalHits; i++) {
+      const progress = i / totalHits;
+      const hitTime = startTime + Math.pow(progress, 1.4) * (durationMs / 1000 - 0.2);
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(110 + progress * 70, hitTime);
+
+      const hitGain = 0.04 + progress * 0.22;
+      gain.gain.setValueAtTime(hitGain, hitTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, hitTime + 0.05);
+
+      osc.start(hitTime);
+      osc.stop(hitTime + 0.05);
+    }
+  } catch (err) {
+    console.warn('Drum roll audio error:', err);
+  }
+}
+
+function toggleSound() {
+  state.soundEnabled = !state.soundEnabled;
+  localStorage.setItem('chosen_sound_enabled', state.soundEnabled ? '1' : '0');
+  renderSoundButton();
+  showToast(state.soundEnabled ? '🔊 Sonido ON' : '🔇 Sonido OFF');
+}
+
+function renderSoundButton() {
+  const btn = document.getElementById('sound-toggle-btn');
+  if (!btn) return;
+  btn.textContent = state.soundEnabled ? '🔊' : '🔇';
+  if (state.soundEnabled) {
+    btn.classList.remove('bg-slate-800/60','text-slate-500','border-slate-700/50');
+    btn.classList.add('bg-indigo-600/40','text-indigo-200','border-indigo-500/50');
+  } else {
+    btn.classList.remove('bg-indigo-600/40','text-indigo-200','border-indigo-500/50');
+    btn.classList.add('bg-slate-800/60','text-slate-500','border-slate-700/50');
+  }
+}
+
+// =========================================================================
+// RECONOCIMIENTO DE VOZ
+// =========================================================================
+let activeRecognition = null;
+let activeMicButtonId = null;
+
+function setupSpeechRecognition(targetInputId, micButtonId) {
+  playSound('click');
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const micBtn = document.getElementById(micButtonId);
+  const inputEl = document.getElementById(targetInputId);
+
+  if (!SpeechRecognition) { showToast('Tu navegador no soporta dictado por voz.'); return; }
+  if (activeRecognition && activeMicButtonId === micButtonId) { activeRecognition.stop(); return; }
+  if (activeRecognition) { try { activeRecognition.stop(); } catch (e) {} }
+
+  if (location.protocol === 'file:') {
+    showToast('💡 Usa iniciar_chosen.bat (localhost:8080) para guardar permisos de micro.');
+  }
+
+  const langMap = { es:'es-ES', en:'en-US', pt:'pt-BR', fr:'fr-FR', de:'de-DE', ja:'ja-JP', zh:'zh-CN' };
+  const recognition = new SpeechRecognition();
+  recognition.lang = langMap[I18N.currentLang] || 'es-ES';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    activeRecognition = recognition;
+    activeMicButtonId = micButtonId;
+    if (micBtn) micBtn.classList.add('mic-active');
+  };
+
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    if (inputEl) { inputEl.value = transcript; inputEl.dispatchEvent(new Event('input')); }
+    playSound('pop');
+    showToast(`Dictado: "${transcript}"`);
+  };
+
+  recognition.onerror = (event) => {
+    console.warn('Speech error:', event.error);
+    if (event.error === 'not-allowed') {
+      showToast(location.protocol === 'file:'
+        ? '⚠️ Chrome no guarda permisos en file://. Usa iniciar_chosen.bat.'
+        : 'Permiso de micrófono bloqueado. Habilítalo en el candado del navegador.');
+    } else { showToast('Micrófono detenido.'); }
+  };
+
+  recognition.onend = () => {
+    if (micBtn) micBtn.classList.remove('mic-active');
+    activeRecognition = null;
+    activeMicButtonId = null;
+  };
+
+  try { recognition.start(); } catch (err) { console.error('Mic start error:', err); }
+}
+
+// Detección de preguntas de Sí o No (dilemas binarios)
+function isBinaryQuestion(text) {
+  if (!text) return false;
+  const clean = text.trim().toLowerCase();
+  const binaryStarters = /^(¿|\s)*(debo|debería|deberia|conviene|es\s+bueno|vale\s+la\s+pena|sería\s+bueno|seria\s+bueno|hago|voy\s+a|tengo\s+que|puedo|compro|vendo|renuncio|cambio|viajo|me\s+caso|acepto|dejo|invierto|contrato|elijo|firmo|aplico|should|can|would|is\s+it|devo|deveria)/i;
+  const binaryEndings = /(o\s+no\??|\s+si\s+o\s+no\??|\s+sí\s+o\s+no\??|or\s+not\??|yes\s+or\s+no\??|ou\s+não\??|sim\s+ou\s+não\??)$/i;
+  const openWords = /(qué|que|cuál|cuáles|cual|cuales|quién|quienes|quien|dónde|donde|cómo|como|cuánto|cuanto|what|which|who|where|how|how\s+much|qual|quais|quem|onde|como|quanto)/i;
+  
+  if (binaryEndings.test(clean)) return true;
+  if (binaryStarters.test(clean) && !openWords.test(clean)) return true;
+  return false;
+}
+
+// =========================================================================
+// MOTOR DE IA CONTEXTUAL (EXCLUSIVO PARA PASO 2: CRITERIOS)
+// =========================================================================
+function getContextualCriteriaForQuestion(question) {
+  const text = (question || '').toLowerCase().trim();
+  const lang = I18N.currentLang;
+
+  // 1. Películas, Cine, Series, TV, Streaming (ej: "qué peli puedo ver")
+  if (/peli|pelicula|película|cine|serie|netflix|streaming|hbo|disney|ver|movie|film|cinema|watch|filme|assistir/i.test(text)) {
+    if (lang === 'en') {
+      return [
+        { name: 'Genre & theme matching my current mood', weight: 90, isDealbreaker: true },
+        { name: 'Critical and audience scores (IMDb / Rotten Tomatoes)', weight: 80, isDealbreaker: false },
+        { name: 'Availability on my current streaming platforms', weight: 90, isDealbreaker: true },
+        { name: 'Duration and story pacing', weight: 75, isDealbreaker: false },
+        { name: 'Cast, actors and director', weight: 70, isDealbreaker: false }
+      ];
+    }
+    if (lang === 'pt') {
+      return [
+        { name: 'Gênero e temática de acordo com meu humor', weight: 90, isDealbreaker: true },
+        { name: 'Avaliações de crítica e público (IMDb / Rotten Tomatoes)', weight: 80, isDealbreaker: false },
+        { name: 'Disponibilidade em minhas plataformas de streaming', weight: 90, isDealbreaker: true },
+        { name: 'Duração e ritmo da narrativa', weight: 75, isDealbreaker: false },
+        { name: 'Elenco, atores e direção', weight: 70, isDealbreaker: false }
+      ];
+    }
+    return [
+      { name: 'Género y temática acorde a mi estado de ánimo', weight: 90, isDealbreaker: true },
+      { name: 'Calificaciones de crítica y audiencia (IMDb / Rotten Tomatoes)', weight: 80, isDealbreaker: false },
+      { name: 'Disponibilidad en mis plataformas de streaming', weight: 90, isDealbreaker: true },
+      { name: 'Duración y ritmo de la historia', weight: 75, isDealbreaker: false },
+      { name: 'Reparto, actuaciones y dirección', weight: 70, isDealbreaker: false }
+    ];
+  }
+
+  // 2. Comida, Restaurantes
+  if (/comer|comida|restaurante|cenar|cena|almuerzo|pizza|hamburguesa|sushi|food|eat|restaurant|dinner|lunch|refeição/i.test(text)) {
+    if (lang === 'en') {
+      return [
+        { name: 'Taste craving and satisfaction', weight: 90, isDealbreaker: true },
+        { name: 'Budget and value for money', weight: 85, isDealbreaker: false },
+        { name: 'Preparation time or proximity', weight: 80, isDealbreaker: false },
+        { name: 'Food hygiene and ingredient quality', weight: 85, isDealbreaker: true },
+        { name: 'Atmosphere or delivery convenience', weight: 70, isDealbreaker: false }
+      ];
+    }
+    return [
+      { name: 'Antojo y satisfacción del sabor', weight: 90, isDealbreaker: true },
+      { name: 'Presupuesto y relación precio-calidad', weight: 85, isDealbreaker: false },
+      { name: 'Tiempo de preparación o cercanía del lugar', weight: 80, isDealbreaker: false },
+      { name: 'Calidad de ingredientes e higiene', weight: 85, isDealbreaker: true },
+      { name: 'Comodidad del ambiente o facilidad de entrega', weight: 70, isDealbreaker: false }
+    ];
+  }
+
+  // 3. Viajes, Vacaciones, Turismo
+  if (/viaje|viajar|vacaciones|destino|vuelo|hotel|playa|travel|trip|flight|vacation|viagem|viagens/i.test(text)) {
+    if (lang === 'en') {
+      return [
+        { name: 'Total budget (flights, stay & expenses)', weight: 90, isDealbreaker: true },
+        { name: 'Attractions, weather and activities', weight: 85, isDealbreaker: false },
+        { name: 'Safety and destination peace of mind', weight: 90, isDealbreaker: true },
+        { name: 'Travel duration and ease of arrival', weight: 75, isDealbreaker: false },
+        { name: 'Accommodation comfort and standard', weight: 70, isDealbreaker: false }
+      ];
+    }
+    return [
+      { name: 'Presupuesto total (vuelo, hospedaje y gastos)', weight: 90, isDealbreaker: true },
+      { name: 'Atracciones, clima y actividades de interés', weight: 85, isDealbreaker: false },
+      { name: 'Seguridad y tranquilidad del destino', weight: 90, isDealbreaker: true },
+      { name: 'Facilidad de traslado y horas de viaje', weight: 75, isDealbreaker: false },
+      { name: 'Comodidad y calidad del alojamiento', weight: 70, isDealbreaker: false }
+    ];
+  }
+
+  // 4. Carrera, Trabajo, Empleo
+  if (/trabajo|empleo|carrera|renunciar|renuncia|sueldo|salario|jefe|empresa|job|career|salary|work|trabalho|emprego/i.test(text)) {
+    if (lang === 'en') {
+      return [
+        { name: 'Financial compensation and benefits', weight: 90, isDealbreaker: true },
+        { name: 'Professional growth and learning curve', weight: 85, isDealbreaker: false },
+        { name: 'Work-life balance and schedule flexibility', weight: 80, isDealbreaker: false },
+        { name: 'Work culture and team environment', weight: 75, isDealbreaker: true },
+        { name: 'Company stability and future outlook', weight: 75, isDealbreaker: false }
+      ];
+    }
+    return [
+      { name: 'Compensación económica y beneficios', weight: 90, isDealbreaker: true },
+      { name: 'Crecimiento profesional y aprendizaje', weight: 85, isDealbreaker: false },
+      { name: 'Balance de vida personal y horarios', weight: 80, isDealbreaker: false },
+      { name: 'Ambiente de trabajo y cultura de equipo', weight: 75, isDealbreaker: true },
+      { name: 'Estabilidad y proyección futura', weight: 75, isDealbreaker: false }
+    ];
+  }
+
+  // 5. Compras de Tecnología / Vehículos / Productos
+  if (/comprar|compro|auto|carro|vehiculo|vehículo|moto|celular|iphone|telefono|laptop|computadora|buy|car|phone|comprar/i.test(text)) {
+    if (lang === 'en') {
+      return [
+        { name: 'Price-to-quality ratio and budget', weight: 90, isDealbreaker: true },
+        { name: 'Performance and technical specs I need', weight: 85, isDealbreaker: true },
+        { name: 'Durability, brand reliability and warranty', weight: 80, isDealbreaker: false },
+        { name: 'Maintenance cost or future accessories', weight: 70, isDealbreaker: false },
+        { name: 'Design, ergonomics and comfort of use', weight: 75, isDealbreaker: false }
+      ];
+    }
+    return [
+      { name: 'Relación calidad-precio y presupuesto', weight: 90, isDealbreaker: true },
+      { name: 'Rendimiento y especificaciones que necesito', weight: 85, isDealbreaker: true },
+      { name: 'Durabilidad, confiabilidad y garantía', weight: 80, isDealbreaker: false },
+      { name: 'Costo de mantenimiento o accesorios', weight: 70, isDealbreaker: false },
+      { name: 'Diseño, comodidad y satisfacción de uso', weight: 75, isDealbreaker: false }
+    ];
+  }
+
+  // Contexto General por defecto
+  if (lang === 'en') {
+    return [
+      { name: 'Direct expected satisfaction and impact', weight: 85, isDealbreaker: true },
+      { name: 'Feasibility of time and resources needed', weight: 80, isDealbreaker: true },
+      { name: 'Personal peace of mind and well-being', weight: 80, isDealbreaker: false },
+      { name: 'Ease of execution and lower friction', weight: 70, isDealbreaker: false },
+      { name: 'Potential risks or downsides', weight: 75, isDealbreaker: false }
+    ];
+  }
+  return [
+    { name: 'Satisfacción y beneficio directo esperado', weight: 85, isDealbreaker: true },
+    { name: 'Viabilidad de tiempo y recursos necesarios', weight: 80, isDealbreaker: true },
+    { name: 'Paz mental y bienestar personal', weight: 80, isDealbreaker: false },
+    { name: 'Facilidad de ejecución y menor fricción', weight: 70, isDealbreaker: false },
+    { name: 'Riesgos potenciales o efectos secundarios', weight: 75, isDealbreaker: false }
+  ];
+}
+
+// =========================================================================
+// INICIALIZACIÓN
+// =========================================================================
+document.addEventListener('DOMContentLoaded', () => {
+  loadSavedUsage();
+  const savedSound = localStorage.getItem(STORAGE_KEY_SOUND);
+  if (savedSound !== null) state.soundEnabled = savedSound === '1';
+  
+  const savedLang = localStorage.getItem(STORAGE_KEY_LANG);
+  if (savedLang) I18N.currentLang = savedLang;
+
+  const langSelect = document.getElementById('lang-select');
+  if (langSelect) langSelect.value = I18N.currentLang;
+
+  const headerSlogan = document.getElementById('header-slogan');
+  if (headerSlogan) headerSlogan.innerText = I18N.t('slogan');
+
+  const footerSlogan = document.getElementById('footer-slogan');
+  if (footerSlogan) footerSlogan.innerText = I18N.t('footer_text');
+
+  renderSoundButton();
+  renderApp();
+  registerPWA();
+});
+
+function registerPWA() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js')
+      .then((reg) => {
+        // Verificar si hay nueva version cada vez que se abre la app
+        reg.update().catch(() => {});
+      })
+      .catch(() => {});
+
+    // Cuando el nuevo Service Worker toma el control, recargar limpiamente para aplicar cambios de inmediato
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    });
+  }
+}
+
+function loadSavedUsage() {
+  const saved = localStorage.getItem(STORAGE_KEY_USAGE);
+  if (saved) {
+    try { state.usage = JSON.parse(saved); } catch (e) {}
+  } else {
+    saveUsage();
+  }
+}
+
+function saveUsage() {
+  localStorage.setItem(STORAGE_KEY_USAGE, JSON.stringify(state.usage));
+  updateUsageBadge();
+}
+
+function updateUsageBadge() {
+  const badge = document.getElementById('usage-badge');
+  if (!badge) return;
+  if (state.usage.isPro) {
+    badge.innerHTML = `
+      <span class="bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 text-slate-950 font-black px-4 py-1.5 rounded-full text-xs shadow-lg shadow-amber-500/30 border border-amber-300">
+        ${I18N.t('pro_badge')}
+      </span>
+    `;
+  } else {
+    badge.innerHTML = `
+      <span class="bg-slate-900 border border-indigo-500/40 text-indigo-300 px-3.5 py-1.5 rounded-full text-xs font-black flex items-center gap-1.5 shadow-md shadow-indigo-500/20">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        ${I18N.t('free_badge')}: <strong class="text-white">${state.usage.freeRemaining}/2</strong>
+      </span>
+    `;
+  }
+}
+
+// =========================================================================
+// NAVEGACIÓN ENTRE PASOS
+// =========================================================================
+function setStep(step) {
+  if (step < 1 || step > 6) return;
+
+  if (step > state.currentStep) {
+    if (state.currentStep === 1) {
+      const qInput = document.getElementById('input-question');
+      if (qInput && qInput.value.trim()) {
+        state.question = qInput.value.trim();
+      }
+      if (!state.question.trim()) {
+        showToast('Escribe o dicta tu pregunta para continuar.');
+        return;
+      }
+    }
+    if (state.currentStep === 2 && state.criteria.length < 2) {
+      showToast('Agrega mínimo 2 criterios.');
+      return;
+    }
+    if (state.currentStep === 4 && state.options.length < 2) {
+      showToast('Agrega mínimo 2 opciones para comparar.');
+      return;
+    }
+  }
+
+  playSound('click');
+
+  if (step === 6) {
+    if (!state.usage.isPro && state.usage.freeRemaining <= 0) {
+      openPaywallModal('Completaste tus 2 decisiones de prueba gratis. Desbloquea un pase para ver el veredicto final.');
+      return;
+    }
+    if (!state.usage.isPro && state.usage.freeRemaining > 0 && state.currentStep !== 6) {
+      state.usage.freeRemaining -= 1;
+      saveUsage();
+    }
+    setTimeout(() => {
+      playSound('victory');
+      triggerWinnerConfetti();
+    }, 200);
+  }
+
+  state.currentStep = step;
+  renderApp();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showToast(msg) {
+  let toast = document.getElementById('toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'toast';
+    toast.className = 'fixed bottom-20 right-6 sm:bottom-6 sm:right-24 z-50 bg-indigo-600 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold transition-all duration-300 transform translate-y-12 opacity-0 flex items-center gap-2 border border-indigo-400/40';
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = msg;
+  toast.classList.remove('translate-y-12', 'opacity-0');
+  setTimeout(() => {
+    toast.classList.add('translate-y-12', 'opacity-0');
+  }, 2800);
+}
+
+// Renderizado central de la aplicación
+function renderApp() {
+  updateUsageBadge();
+  renderSoundButton();
+  renderStepProgress();
+
+  const container = document.getElementById('step-content');
+  if (!container) return;
+
+  switch (state.currentStep) {
+    case 1: renderStep1(container); break;
+    case 2: renderStep2(container); break;
+    case 3: renderStep3(container); break;
+    case 4: renderStep4(container); break;
+    case 5: renderStep5(container); break;
+    case 6: renderStep6(container); break;
+  }
+}
+
+// NODOS SUPERIORES DE PASOS
+function renderStepProgress() {
+  const stepsContainer = document.getElementById('steps-progress');
+  if (!stepsContainer) return;
+
+  const stepsMeta = [
+    { num: 1, label: I18N.t('step1') },
+    { num: 2, label: I18N.t('step2') },
+    { num: 3, label: I18N.t('step3') },
+    { num: 4, label: I18N.t('step4') },
+    { num: 5, label: I18N.t('step5') },
+    { num: 6, label: I18N.t('step6') }
+  ];
+
+  stepsContainer.innerHTML = stepsMeta.map((s) => {
+    const isCompleted = s.num < state.currentStep;
+    const isCurrent = s.num === state.currentStep;
+
+    return `
+      <button onclick="setStep(${s.num})" class="flex flex-col items-center gap-1.5 group focus:outline-none transition-all">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center font-black text-xs sm:text-sm transition-all duration-300 relative ${
+          isCurrent 
+            ? 'step-node-current text-white font-black scale-110 z-10' 
+            : isCompleted 
+            ? 'step-node-completed font-extrabold shadow-md' 
+            : 'step-node-upcoming'
+        }">
+          ${isCompleted ? '✓' : s.num}
+          ${isCurrent ? '<span class="absolute -bottom-1 w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>' : ''}
+        </div>
+        <span class="text-[10px] sm:text-xs font-black tracking-tight ${
+          isCurrent ? 'text-cyan-400 drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]' : isCompleted ? 'text-slate-300' : 'text-slate-500'
+        }">
+          ${s.label}
+        </span>
+      </button>
+    `;
+  }).join('<div class="flex-1 h-1 sm:h-1.5 mx-1 sm:mx-2 rounded-full self-center -mt-5 bg-slate-800"></div>');
+}
+
+// -------------------------------------------------------------------------
+// PASO 1: LA PREGUNTA
+// -------------------------------------------------------------------------
+function renderStep1(container) {
+  const isBinary = isBinaryQuestion(state.question);
+
+  container.innerHTML = `
+    <div class="glass-panel rounded-3xl p-6 sm:p-10 fade-in border border-indigo-500/30">
+      <div class="flex items-center justify-between mb-4">
+        <span class="px-3.5 py-1 rounded-full text-[11px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+          PASO 1 DE 6
+        </span>
+      </div>
+
+      <h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight">${I18N.t('step1_title')}</h2>
+      <p class="text-xs text-slate-400 mt-1 mb-6">${I18N.t('step1_subtitle')}</p>
+
+      <div class="relative flex items-center mb-5">
+        <input 
+          type="text" 
+          id="input-question" 
+          value="${escapeHtml(state.question)}" 
+          placeholder="${I18N.t('step1_placeholder')}"
+          class="w-full bg-slate-950 border-2 ${isBinary ? 'border-amber-400/80 focus:border-amber-400' : 'border-slate-800 focus:border-cyan-400'} focus:ring-4 focus:ring-cyan-500/20 rounded-2xl pl-5 pr-14 py-4 text-white text-base sm:text-lg font-bold transition-all shadow-inner"
+          oninput="onQuestionInput(this.value)"
+          onkeydown="if(event.key === 'Enter') setStep(2)"
+        />
+        <button 
+          type="button" 
+          id="mic-question-btn"
+          onclick="setupSpeechRecognition('input-question', 'mic-question-btn')"
+          class="absolute right-3.5 p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all font-bold text-sm shadow-md"
+          title="Dictar por voz"
+        >
+          🎤
+        </button>
+      </div>
+
+      <!-- Mensaje conciso y directo para preguntas binarias -->
+      <div id="binary-helper-box" class="${isBinary ? '' : 'hidden'} mb-6 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-300 text-xs sm:text-sm font-semibold flex items-center gap-2.5 fade-in">
+        <span class="text-base sm:text-lg">💡</span>
+        <span>${I18N.t('binary_warn_msg')}</span>
+      </div>
+
+      <div class="flex justify-end pt-3">
+        <button 
+          onclick="setStep(2)" 
+          class="btn-electric w-full sm:w-auto px-9 py-4 rounded-2xl text-slate-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl"
+        >
+          ${I18N.t('btn_next_criteria')}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function onQuestionInput(val) {
+  state.question = val;
+  const isBinary = isBinaryQuestion(val);
+  const box = document.getElementById('binary-helper-box');
+  const inputEl = document.getElementById('input-question');
+  if (box) {
+    if (isBinary) {
+      box.classList.remove('hidden');
+      if (inputEl) inputEl.classList.add('border-amber-400/80');
+    } else {
+      box.classList.add('hidden');
+      if (inputEl) inputEl.classList.remove('border-amber-400/80');
+    }
+  }
+}
+
+// -------------------------------------------------------------------------
+// PASO 2: CRITERIOS
+// -------------------------------------------------------------------------
+function renderStep2(container) {
+  container.innerHTML = `
+    <div class="glass-panel rounded-3xl p-6 sm:p-10 fade-in border border-indigo-500/30">
+      <div class="flex items-center justify-between mb-2">
+        <span class="px-3.5 py-1 rounded-full text-[11px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+          PASO 2 DE 6
+        </span>
+        <span class="text-xs text-slate-400 font-bold">${state.criteria.length} agregados</span>
+      </div>
+
+      <h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight">${I18N.t('step2_title')}</h2>
+      <p class="text-xs text-slate-400 mt-1 mb-4">${I18N.t('step2_subtitle')}</p>
+
+      <!-- Botón de sugerencia de criterios con IA -->
+      <button 
+        onclick="suggestAICriteria()" 
+        class="btn-ai w-full py-3 px-4 rounded-2xl text-xs font-black flex items-center justify-center gap-2 mb-5 shadow-lg shadow-purple-950/30 border border-purple-500/40"
+      >
+        <span class="text-sm">✨</span> ${I18N.t('step2_ai_btn')} "${escapeHtml(state.question.length > 36 ? state.question.substring(0, 36) + '...' : state.question)}"
+      </button>
+
+      <!-- Input agregar criterio sin ejemplos -->
+      <div class="bg-slate-950/80 p-3 rounded-2xl border border-slate-800 mb-6 flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1 flex items-center">
+          <input 
+            type="text" 
+            id="new-criterion-name" 
+            placeholder="${I18N.t('step2_placeholder')}" 
+            class="w-full bg-slate-900 border border-slate-700/80 focus:border-cyan-400 rounded-xl pl-4 pr-12 py-3 text-sm text-white placeholder-slate-500 font-bold"
+            onkeydown="if(event.key === 'Enter') addCriterion()"
+          />
+          <button 
+            type="button" 
+            id="mic-crit-btn"
+            onclick="setupSpeechRecognition('new-criterion-name', 'mic-crit-btn')"
+            class="absolute right-2 p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold"
+            title="Dictar por voz"
+          >
+            🎤
+          </button>
+        </div>
+        <button 
+          onclick="addCriterion()" 
+          class="btn-electric px-6 py-3 rounded-xl text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1 shadow-md"
+        >
+          ${I18N.t('btn_add')}
+        </button>
+      </div>
+
+      <!-- Lista de criterios: SIN #1/#2, con recuadro No Negociable justo al lado de la barra de calificación -->
+      <div class="space-y-3 max-h-[440px] overflow-y-auto pr-1">
+        ${state.criteria.length === 0 ? `
+          <div class="text-center py-10 border-2 border-dashed border-slate-800 rounded-2xl text-slate-500 text-xs font-bold">
+            ${I18N.t('empty_criteria')}
+          </div>
+        ` : state.criteria.map((c) => `
+          <div class="p-4 rounded-2xl bg-slate-900/90 border ${c.isDealbreaker ? 'border-red-500/60 bg-red-950/25 shadow-red-950/20' : 'border-slate-800'} transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+            
+            <div class="flex-1 min-w-0 pr-2">
+              <span class="text-white font-extrabold text-sm sm:text-base break-words">${escapeHtml(c.name)}</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 self-end sm:self-center">
+              <label class="cursor-pointer inline-flex items-center gap-1.5 text-xs font-black px-3 py-1.5 rounded-xl border transition-all ${
+                c.isDealbreaker 
+                  ? 'bg-red-500/20 text-red-400 border-red-500/60 shadow-lg shadow-red-500/20 ring-1 ring-red-400/40' 
+                  : 'bg-slate-800/80 text-slate-400 border-slate-700 hover:text-slate-200 hover:border-slate-600'
+              }">
+                <input 
+                  type="checkbox" 
+                  ${c.isDealbreaker ? 'checked' : ''} 
+                  onchange="toggleDealbreaker('${c.id}')"
+                  class="rounded text-red-500 focus:ring-red-500 bg-slate-900 border-slate-700 w-4 h-4 cursor-pointer"
+                />
+                <span>${I18N.t('dealbreaker_label')}</span>
+              </label>
+
+              <div class="flex items-center gap-2 w-36 sm:w-44">
+                <input 
+                  type="range" 
+                  min="1" 
+                  max="100" 
+                  value="${c.weight}" 
+                  class="flex-1 cursor-pointer"
+                  oninput="onCriterionWeightChange('${c.id}', this.value)"
+                />
+                <span id="weight-label-${c.id}" class="font-black text-cyan-400 text-xs sm:text-sm w-12 text-right">${c.weight}%</span>
+              </div>
+
+              <button onclick="removeCriterion('${c.id}')" class="text-slate-500 hover:text-red-400 p-1.5 rounded-xl hover:bg-slate-800 font-black text-sm transition-all" title="Eliminar criterio">
+                ✕
+              </button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="pt-6 mt-6 border-t border-slate-800 flex justify-between items-center">
+        <button onclick="setStep(1)" class="btn-secondary px-6 py-3 rounded-xl text-slate-300 text-xs font-bold">
+          ${I18N.t('btn_back')}
+        </button>
+        <button onclick="setStep(3)" class="btn-electric px-8 py-3 rounded-xl text-slate-950 font-black text-xs uppercase tracking-wider">
+          ${I18N.t('btn_next_prioritize')}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function addCriterion(customName, customWeight, customDealbreaker) {
+  let rawName = customName;
+  if (!rawName) {
+    const input = document.getElementById('new-criterion-name');
+    if (!input) return;
+    rawName = input.value.trim();
+    if (!rawName) return;
+    input.value = '';
+  }
+
+  const exists = state.criteria.some(c => c.name.toLowerCase() === rawName.toLowerCase());
+  if (exists) {
+    showToast(`"${rawName}" ya existe en tus criterios.`);
+    return;
+  }
+
+  playSound('pop');
+  state.criteria.push({
+    id: 'c_' + Date.now() + Math.random().toString(36).substring(2, 5),
+    name: rawName,
+    weight: typeof customWeight === 'number' ? customWeight : 75,
+    rank: state.criteria.length + 1,
+    isDealbreaker: !!customDealbreaker
+  });
+  renderStep2(document.getElementById('step-content'));
+}
+
+function suggestAICriteria() {
+  playSound('pop');
+  const suggestions = getContextualCriteriaForQuestion(state.question);
+  
+  let modal = document.getElementById('ai-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'ai-modal';
+    document.body.appendChild(modal);
+  }
+
+  modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md fade-in';
+  modal.innerHTML = `
+    <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-8 border border-purple-500/40 shadow-2xl relative">
+      <button onclick="closeAIModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg p-2 font-black">
+        ✕
+      </button>
+
+      <div class="flex items-center gap-2 mb-2">
+        <span class="w-3 h-3 rounded-full bg-pink-400 animate-ping"></span>
+        <span class="text-xs font-black text-purple-300 uppercase tracking-widest">Sugerencias Contextuales</span>
+      </div>
+
+      <h3 class="text-xl sm:text-2xl font-black text-white">Criterios para: "${escapeHtml(state.question)}"</h3>
+      <p class="text-xs text-slate-400 mt-1 mb-5">
+        Selecciona los que desees agregar a tu análisis.
+      </p>
+
+      <div class="space-y-2.5 max-h-[320px] overflow-y-auto mb-6 pr-1">
+        ${suggestions.map((s) => `
+          <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 hover:border-purple-500/40 flex items-center justify-between gap-3 shadow-md">
+            <div>
+              <div class="font-extrabold text-white text-sm">${escapeHtml(s.name)}</div>
+              <div class="text-[11px] text-cyan-300 font-bold mt-0.5">
+                Importancia: ${s.weight}% ${s.isDealbreaker ? '· <span class="text-red-400">Obligatorio</span>' : ''}
+              </div>
+            </div>
+            <button 
+              onclick="addCriterion('${escapeHtml(s.name)}', ${s.weight}, ${s.isDealbreaker}); this.disabled = true; this.innerText = 'Agregado ✓'; this.className = 'px-3 py-1.5 rounded-xl bg-emerald-600/30 text-emerald-300 text-xs font-black border border-emerald-500/40';"
+              class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-purple-600 text-white text-xs font-black border border-slate-700 transition-all shadow-sm"
+            >
+              ＋ Añadir
+            </button>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="flex gap-2">
+        <button 
+          onclick="addAllSuggestedCriteria(${JSON.stringify(suggestions).replace(/"/g, '&quot;')})" 
+          class="btn-electric flex-1 py-3.5 rounded-xl text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg"
+        >
+          Agregar todos los sugeridos
+        </button>
+        <button onclick="closeAIModal()" class="btn-secondary px-5 py-3 rounded-xl text-slate-300 text-xs font-bold">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function addAllSuggestedCriteria(criteriaList) {
+  playSound('pop');
+  criteriaList.forEach(s => {
+    const exists = state.criteria.some(c => c.name.toLowerCase() === s.name.toLowerCase());
+    if (!exists) {
+      state.criteria.push({
+        id: 'c_' + Date.now() + Math.random().toString(36).substring(2, 5),
+        name: s.name,
+        weight: s.weight,
+        rank: state.criteria.length + 1,
+        isDealbreaker: s.isDealbreaker
+      });
+    }
+  });
+  closeAIModal();
+  showToast('Criterios añadidos con éxito.');
+  renderStep2(document.getElementById('step-content'));
+}
+
+function onCriterionWeightChange(id, val) {
+  const c = state.criteria.find(item => item.id === id);
+  if (c) {
+    c.weight = parseInt(val);
+    const label = document.getElementById(`weight-label-${id}`);
+    if (label) label.innerText = `${val}%`;
+  }
+}
+
+function toggleDealbreaker(id) {
+  playSound('click');
+  const c = state.criteria.find(item => item.id === id);
+  if (c) {
+    c.isDealbreaker = !c.isDealbreaker;
+    renderStep2(document.getElementById('step-content'));
+  }
+}
+
+function removeCriterion(id) {
+  playSound('click');
+  state.criteria = state.criteria.filter(c => c.id !== id);
+  state.criteria.forEach((c, i) => c.rank = i + 1);
+  renderStep2(document.getElementById('step-content'));
+}
+
+// -------------------------------------------------------------------------
+// PASO 3: PRIORIZAR
+// -------------------------------------------------------------------------
+function renderStep3(container) {
+  state.criteria.sort((a, b) => a.rank - b.rank);
+
+  container.innerHTML = `
+    <div class="glass-panel rounded-3xl p-6 sm:p-10 fade-in border border-indigo-500/30">
+      <span class="px-3.5 py-1 rounded-full text-[11px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+        PASO 3 DE 6
+      </span>
+      <h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight mt-2">${I18N.t('step3_title')}</h2>
+      <p class="text-xs text-slate-400 mt-1 mb-6">${I18N.t('step3_subtitle')}</p>
+
+      <div id="drag-container" class="space-y-3">
+        ${state.criteria.map((c, idx) => `
+          <div 
+            id="drag-item-${idx}" 
+            data-index="${idx}"
+            draggable="true"
+            class="draggable-item flex items-center justify-between p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-cyan-400/60 shadow-lg"
+          >
+            <div class="flex items-center gap-3">
+              <div class="arrow-blinking flex items-center justify-center w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-black text-base shadow-sm" title="Arrastra o mueve para priorizar">
+                ↕
+              </div>
+
+              <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-400 text-slate-950 font-black text-sm flex items-center justify-center">
+                #${idx + 1}
+              </span>
+              <span class="font-black text-white text-base">${escapeHtml(c.name)}</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <div class="flex items-center gap-1 mr-1">
+                <button 
+                  onclick="moveCriterionUp(${idx}); event.stopPropagation();" 
+                  class="btn-secondary p-2 rounded-xl text-slate-200 text-xs font-black ${idx === 0 ? 'opacity-30 cursor-not-allowed' : ''}" 
+                  ${idx === 0 ? 'disabled' : ''} 
+                  title="Subir prioridad"
+                >▲</button>
+                <button 
+                  onclick="moveCriterionDown(${idx}); event.stopPropagation();" 
+                  class="btn-secondary p-2 rounded-xl text-slate-200 text-xs font-black ${idx === state.criteria.length - 1 ? 'opacity-30 cursor-not-allowed' : ''}" 
+                  ${idx === state.criteria.length - 1 ? 'disabled' : ''} 
+                  title="Bajar prioridad"
+                >▼</button>
+              </div>
+
+              <span class="arrow-blinking text-cyan-400 text-xs font-black tracking-wider select-none flex items-center gap-1">
+                <span>↕</span>
+                <span>${I18N.t('move_label')}</span>
+              </span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="pt-6 mt-6 border-t border-slate-800 flex justify-between items-center">
+        <button onclick="setStep(2)" class="btn-secondary px-6 py-3 rounded-xl text-slate-300 text-xs font-bold">
+          ${I18N.t('btn_back')}
+        </button>
+        <button onclick="setStep(4)" class="btn-electric px-8 py-3 rounded-xl text-slate-950 font-black text-xs uppercase tracking-wider">
+          ${I18N.t('btn_next_options')}
+        </button>
+      </div>
+    </div>
+  `;
+
+  setupDragAndDrop();
+}
+
+function moveCriterionUp(index) {
+  if (index <= 0) return;
+  playSound('pop');
+  const temp = state.criteria[index];
+  state.criteria[index] = state.criteria[index - 1];
+  state.criteria[index - 1] = temp;
+  state.criteria.forEach((c, i) => c.rank = i + 1);
+  renderStep3(document.getElementById('step-content'));
+}
+
+function moveCriterionDown(index) {
+  if (index >= state.criteria.length - 1) return;
+  playSound('pop');
+  const temp = state.criteria[index];
+  state.criteria[index] = state.criteria[index + 1];
+  state.criteria[index + 1] = temp;
+  state.criteria.forEach((c, i) => c.rank = i + 1);
+  renderStep3(document.getElementById('step-content'));
+}
+
+function setupDragAndDrop() {
+  const container = document.getElementById('drag-container');
+  if (!container) return;
+
+  const items = container.querySelectorAll('.draggable-item');
+
+  items.forEach((item) => {
+    item.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', item.dataset.index);
+      item.classList.add('dragging');
+      playSound('click');
+    });
+
+    item.addEventListener('dragend', () => item.classList.remove('dragging'));
+
+    item.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      const draggingEl = container.querySelector('.dragging');
+      if (!draggingEl || draggingEl === item) return;
+      const rect = item.getBoundingClientRect();
+      const next = (e.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
+      container.insertBefore(draggingEl, next ? item.nextSibling : item);
+    });
+
+    item.addEventListener('drop', () => {
+      playSound('pop');
+      reorderCriteriaFromDOM();
+    });
+
+    item.addEventListener('touchstart', () => {
+      item.classList.add('dragging');
+      playSound('click');
+    }, { passive: true });
+
+    item.addEventListener('touchmove', (e) => {
+      const touch = e.touches[0];
+      const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+      if (!targetEl) return;
+      const targetCard = targetEl.closest('.draggable-item');
+      if (targetCard && targetCard !== item) {
+        const rect = targetCard.getBoundingClientRect();
+        const next = (touch.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
+        container.insertBefore(item, next ? targetCard.nextSibling : targetCard);
+      }
+    }, { passive: true });
+
+    item.addEventListener('touchend', () => {
+      item.classList.remove('dragging');
+      playSound('pop');
+      reorderCriteriaFromDOM();
+    });
+  });
+}
+
+function reorderCriteriaFromDOM() {
+  const container = document.getElementById('drag-container');
+  if (!container) return;
+  const items = Array.from(container.querySelectorAll('.draggable-item'));
+  state.criteria = items.map((el, newRank) => {
+    const origIdx = parseInt(el.dataset.index);
+    const crit = state.criteria[origIdx];
+    crit.rank = newRank + 1;
+    return crit;
+  });
+  renderStep3(document.getElementById('step-content'));
+}
+
+// -------------------------------------------------------------------------
+// PASO 4: OPCIONES
+// -------------------------------------------------------------------------
+function renderStep4(container) {
+  container.innerHTML = `
+    <div class="glass-panel rounded-3xl p-6 sm:p-10 fade-in border border-indigo-500/30">
+      <div class="flex items-center justify-between mb-2">
+        <span class="px-3.5 py-1 rounded-full text-[11px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+          PASO 4 DE 6
+        </span>
+        <span class="text-xs text-slate-400 font-bold">${state.options.length} opciones</span>
+      </div>
+
+      <h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight">${I18N.t('step4_title')}</h2>
+      <p class="text-xs text-slate-400 mt-1 mb-5">${I18N.t('step4_subtitle')}</p>
+
+      <!-- Input agregar opción sin ejemplos -->
+      <div class="bg-slate-950/80 p-3 rounded-2xl border border-slate-800 mb-6 flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1 flex items-center">
+          <input 
+            type="text" 
+            id="new-option-name" 
+            placeholder="${I18N.t('step4_placeholder')}" 
+            class="w-full bg-slate-900 border border-slate-700/80 focus:border-cyan-400 rounded-xl pl-4 pr-12 py-3 text-sm text-white placeholder-slate-500 font-bold"
+            onkeydown="if(event.key === 'Enter') addOption()"
+          />
+          <button 
+            type="button" 
+            id="mic-opt-btn"
+            onclick="setupSpeechRecognition('new-option-name', 'mic-opt-btn')"
+            class="absolute right-2 p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold"
+            title="Dictar por voz"
+          >
+            🎤
+          </button>
+        </div>
+        <button 
+          onclick="addOption()" 
+          class="btn-electric px-6 py-3 rounded-xl text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1 shadow-md"
+        >
+          ${I18N.t('btn_add')}
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        ${state.options.length === 0 ? `
+          <div class="col-span-full text-center py-10 border-2 border-dashed border-slate-800 rounded-2xl text-slate-500 text-xs font-bold">
+            ${I18N.t('empty_options')}
+          </div>
+        ` : state.options.map((opt, idx) => `
+          <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between hover:border-cyan-400/50 transition-all shadow-md">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-8 rounded-xl bg-slate-800 text-cyan-400 font-black text-xs flex items-center justify-center">
+                ${idx + 1}
+              </span>
+              <span class="text-white font-black text-base">${escapeHtml(opt.name)}</span>
+            </div>
+            <button onclick="removeOption('${opt.id}')" class="text-slate-500 hover:text-red-400 p-1 font-bold text-sm">
+              ✕
+            </button>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="pt-6 mt-6 border-t border-slate-800 flex justify-between items-center">
+        <button onclick="setStep(3)" class="btn-secondary px-6 py-3 rounded-xl text-slate-300 text-xs font-bold">
+          ${I18N.t('btn_back')}
+        </button>
+        <button onclick="setStep(5)" class="btn-electric px-8 py-3 rounded-xl text-slate-950 font-black text-xs uppercase tracking-wider">
+          ${I18N.t('btn_next_evaluate')}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function addOption(customName) {
+  let rawName = customName;
+  if (!rawName) {
+    const input = document.getElementById('new-option-name');
+    if (!input) return;
+    rawName = input.value.trim();
+    if (!rawName) return;
+    input.value = '';
+  }
+
+  const exists = state.options.some(o => o.name.toLowerCase() === rawName.toLowerCase());
+  if (exists) {
+    showToast(`"${rawName}" ya fue agregada.`);
+    return;
+  }
+
+  playSound('pop');
+  const initialScores = {};
+  state.criteria.forEach(c => initialScores[c.id] = 50);
+
+  state.options.push({
+    id: 'o_' + Date.now() + Math.random().toString(36).substring(2, 5),
+    name: rawName,
+    scores: initialScores,
+    dealbreakers: {}
+  });
+  renderStep4(document.getElementById('step-content'));
+}
+
+function removeOption(id) {
+  playSound('click');
+  state.options = state.options.filter(o => o.id !== id);
+  renderStep4(document.getElementById('step-content'));
+}
+
+// -------------------------------------------------------------------------
+// PASO 5: EVALUACIÓN
+// -------------------------------------------------------------------------
+function renderStep5(container) {
+  if (selectedOptionTab >= state.options.length) selectedOptionTab = 0;
+  const currentOpt = state.options[selectedOptionTab];
+
+  container.innerHTML = `
+    <div class="glass-panel rounded-3xl p-6 sm:p-10 fade-in border border-indigo-500/30">
+      <span class="px-3.5 py-1 rounded-full text-[11px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+        PASO 5 DE 6
+      </span>
+      <h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight mt-2">${I18N.t('step5_title')}</h2>
+      <p class="text-xs text-slate-400 mt-1 mb-6">${I18N.t('step5_subtitle')}</p>
+
+      <div class="flex gap-2 overflow-x-auto pb-3 mb-6 border-b border-slate-800">
+        ${state.options.map((opt, idx) => {
+          const isSelected = idx === selectedOptionTab;
+          const hasVeto = Object.values(opt.dealbreakers || {}).some(v => v === true);
+          return `
+            <button 
+              onclick="selectedOptionTab = ${idx}; playSound('click'); renderStep5(document.getElementById('step-content'));" 
+              class="px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all whitespace-nowrap flex items-center gap-2 ${
+                isSelected 
+                  ? 'btn-electric text-slate-950 shadow-lg' 
+                  : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              }"
+            >
+              <span>${escapeHtml(opt.name)}</span>
+              ${hasVeto ? '<span class="bg-red-500 text-white text-[9px] px-1 py-0.5 rounded font-black">VETADO</span>' : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="sticky top-16 z-20 mb-4 py-2 px-4 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-cyan-500/30 shadow-lg flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="cloud-pill px-3 py-1 rounded-full text-xs font-black text-cyan-300 flex items-center gap-1.5">
+            ☁️ ${I18N.t('evaluating_badge')} <strong class="text-white">${escapeHtml(currentOpt.name)}</strong>
+          </span>
+        </div>
+        <span class="text-[11px] text-slate-400 font-bold hidden sm:inline">0 - 100 pts</span>
+      </div>
+
+      <div class="space-y-4">
+        ${state.criteria.map((c) => {
+          if (currentOpt.scores[c.id] === undefined) currentOpt.scores[c.id] = 50;
+          const score = currentOpt.scores[c.id];
+          const isVetoed = currentOpt.dealbreakers && currentOpt.dealbreakers[c.id];
+
+          return `
+            <div class="p-4 rounded-2xl bg-slate-900/90 border ${isVetoed ? 'border-red-500/60 bg-red-950/25' : 'border-slate-800'} transition-all shadow-md">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <span class="cloud-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black text-cyan-300 shadow-md">
+                    ☁️ ${escapeHtml(currentOpt.name)}
+                  </span>
+                  <span class="text-white font-extrabold text-sm sm:text-base">${escapeHtml(c.name)}</span>
+                  ${c.isDealbreaker ? `<span class="text-[10px] bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-0.5 rounded-full font-black">${I18N.t('mandatory_tag')}</span>` : ''}
+                </div>
+
+                <button 
+                  onclick="toggleOptionDealbreaker('${currentOpt.id}', '${c.id}')" 
+                  class="px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+                    isVetoed 
+                      ? 'bg-red-600 text-white shadow-lg shadow-red-600/30 ring-2 ring-red-400' 
+                      : 'bg-slate-800 text-slate-400 hover:text-red-400 hover:bg-slate-700 border border-slate-700'
+                  }"
+                >
+                  ${isVetoed ? I18N.t('btn_disqualified') : I18N.t('btn_unacceptable')}
+                </button>
+              </div>
+
+              ${isVetoed ? `
+                <div class="p-2.5 rounded-xl bg-red-950/60 text-red-300 text-xs font-bold border border-red-500/40">
+                  ${I18N.t('disqualified_msg')}
+                </div>
+              ` : `
+                <div class="flex flex-col gap-2">
+                  <!-- Montaña animada: círculo sube sobre la pendiente según el puntaje -->
+                  <div class="mountain-wrap relative w-full h-20 overflow-hidden rounded-xl bg-slate-950/60" style="border:1px solid rgba(99,102,241,0.2)">
+                    <svg class="absolute inset-0 w-full h-full" viewBox="0 0 300 80" preserveAspectRatio="none">
+                      <!-- Relleno degradado bajo la montaña -->
+                      <defs>
+                        <linearGradient id="mtnFill-${c.id}" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#6366f1" stop-opacity="0.35"/>
+                          <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.08"/>
+                        </linearGradient>
+                        <linearGradient id="mtnLine-${c.id}" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stop-color="#6366f1"/>
+                          <stop offset="50%" stop-color="#06b6d4"/>
+                          <stop offset="100%" stop-color="#10b981"/>
+                        </linearGradient>
+                        <clipPath id="mtnClip-${c.id}">
+                          <rect x="0" y="0" width="${score * 3}" height="80"/>
+                        </clipPath>
+                      </defs>
+                      <!-- Montaña de fondo (gris oscuro) -->
+                      <polyline points="0,76 60,55 120,38 150,8 180,38 220,52 300,76 300,80 0,80" fill="rgba(30,41,59,0.8)" stroke="rgba(99,102,241,0.15)" stroke-width="1"/>
+                      <!-- Montaña coloreada (progreso) -->
+                      <polyline points="0,76 60,55 120,38 150,8 180,38 220,52 300,76 300,80 0,80"
+                        fill="url(#mtnFill-${c.id})" stroke="url(#mtnLine-${c.id})" stroke-width="2.5"
+                        clip-path="url(#mtnClip-${c.id})"/>
+                      <!-- Línea base -->
+                      <line x1="0" y1="77" x2="300" y2="77" stroke="rgba(99,102,241,0.2)" stroke-width="1"/>
+                    </svg>
+                    <!-- Círculo que sube sobre la pendiente -->
+                    <div id="mtn-ball-${c.id}" class="absolute transition-all duration-300 ease-out" style="${getMountainBallStyle(score)}">
+                      <div class="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-400 to-indigo-500 shadow-lg shadow-cyan-400/60 border-2 border-white flex items-center justify-center text-[9px] font-black text-white">${score}</div>
+                    </div>
+                  </div>
+                  <!-- Slider -->
+                  <div class="flex items-center gap-3">
+                    <input 
+                      type="range" 
+                      min="0" 
+                      max="100" 
+                      value="${score}" 
+                      class="flex-1 cursor-pointer"
+                      oninput="onOptionScoreChange('${currentOpt.id}', '${c.id}', this.value)"
+                    />
+                    <span id="score-label-${c.id}" class="font-black text-cyan-400 text-sm w-16 text-right">${score} pts</span>
+                  </div>
+                </div>
+              `}
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="pt-6 mt-6 border-t border-slate-800 flex justify-between items-center">
+        <button onclick="setStep(4)" class="btn-secondary px-6 py-3 rounded-xl text-slate-300 text-xs font-bold">
+          ${I18N.t('btn_back')}
+        </button>
+        <button onclick="triggerVerdictSuspense()" class="btn-electric px-9 py-4 rounded-2xl text-slate-950 font-black text-xs uppercase tracking-wider shadow-xl">
+          ${I18N.t('btn_final_verdict')}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function onOptionScoreChange(optId, criterionId, score) {
+  const opt = state.options.find(o => o.id === optId);
+  if (opt) {
+    if (!opt.scores) opt.scores = {};
+    opt.scores[criterionId] = parseInt(score);
+    // Update label
+    const label = document.getElementById(`score-label-${criterionId}`);
+    if (label) label.innerText = `${score} pts`;
+    // Update mountain ball position
+    const ball = document.getElementById(`mtn-ball-${criterionId}`);
+    if (ball) {
+      const style = getMountainBallStyle(parseInt(score));
+      ball.setAttribute('style', style);
+      const inner = ball.querySelector('div');
+      if (inner) inner.textContent = score;
+    }
+    // Update mountain fill clip
+    const clip = document.getElementById(`mtnClip-${criterionId}`);
+    if (clip) {
+      const rect = clip.querySelector('rect');
+      if (rect) rect.setAttribute('width', parseInt(score) * 3);
+    }
+  }
+}
+
+// Calcula posición del círculo sobre la curva de montaña (SVG viewBox 300x80)
+// La montaña tiene pico en x=150 (score=50), y=8
+function getMountainBallStyle(score) {
+  const pct = score / 100;
+  // X position: 0 -> 0px, 100 -> 100% (mapeado a 300 viewBox units -> % container)
+  const xPct = pct * 100; // % del contenedor
+  // Y: la curva de la montaña
+  // Puntos: (0,76) (60,55) (120,38) (150,8) (180,38) (220,52) (300,76)
+  // Interpolamos linealmente entre los segmentos
+  const xAbsolute = pct * 300;
+  let yAbsolute;
+  if (xAbsolute <= 60)       yAbsolute = 76 + (55-76) * (xAbsolute/60);
+  else if (xAbsolute <= 120) yAbsolute = 55 + (38-55) * ((xAbsolute-60)/60);
+  else if (xAbsolute <= 150) yAbsolute = 38 + (8-38) * ((xAbsolute-120)/30);
+  else if (xAbsolute <= 180) yAbsolute = 8 + (38-8) * ((xAbsolute-150)/30);
+  else if (xAbsolute <= 220) yAbsolute = 38 + (52-38) * ((xAbsolute-180)/40);
+  else                        yAbsolute = 52 + (76-52) * ((xAbsolute-220)/80);
+
+  const yPct = (yAbsolute / 80) * 100;
+  // Center the 28px ball on the point
+  return `left:calc(${xPct}% - 14px); top:calc(${yPct}% - 14px);`;
+}
+
+function toggleOptionDealbreaker(optId, criterionId) {
+  playSound('click');
+  const opt = state.options.find(o => o.id === optId);
+  if (opt) {
+    if (!opt.dealbreakers) opt.dealbreakers = {};
+    opt.dealbreakers[criterionId] = !opt.dealbreakers[criterionId];
+    renderStep5(document.getElementById('step-content'));
+  }
+}
+
+// =========================================================================
+// SUSPENSO CON REDOBLE DE TAMBORES (2 SEGUNDOS)
+// =========================================================================
+function triggerVerdictSuspense() {
+  if (!state.usage.isPro && state.usage.freeRemaining <= 0) {
+    openPaywallModal('Completaste tus 2 decisiones de prueba gratis. Desbloquea un pase para ver el veredicto final.');
+    return;
+  }
+
+  let overlay = document.getElementById('suspense-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'suspense-overlay';
+    document.body.appendChild(overlay);
+  }
+
+  overlay.className = 'fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-[#060913]/95 backdrop-blur-2xl fade-in text-center';
+  overlay.innerHTML = `
+    <div class="max-w-md w-full flex flex-col items-center">
+      <div class="suspense-active text-6xl sm:text-8xl mb-6 select-none filter drop-shadow-[0_0_20px_rgba(6,182,212,0.6)]">
+        🥁
+      </div>
+      <span class="px-4 py-1 rounded-full text-xs font-black bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 tracking-widest uppercase mb-3 animate-pulse">
+        ${I18N.t('suspense_badge')}
+      </span>
+      <h3 class="text-2xl sm:text-4xl font-black text-white tracking-tight">
+        ${I18N.t('suspense_title')}
+      </h3>
+      <p class="text-xs text-slate-400 mt-2 max-w-xs mx-auto">
+        ${I18N.t('suspense_desc')}
+      </p>
+      <div class="w-56 h-2 bg-slate-900 rounded-full mt-6 overflow-hidden border border-slate-800">
+        <div class="h-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 w-full animate-pulse"></div>
+      </div>
+    </div>
+  `;
+
+  playDrumRoll(2000, () => {
+    const el = document.getElementById('suspense-overlay');
+    if (el) el.remove();
+    setStep(6);
+  });
+}
+
+// -------------------------------------------------------------------------
+// PASO 6: EL VEREDICTO FINAL Y EXPORTACIÓN VISUAL
+// -------------------------------------------------------------------------
+function calculateResults() {
+  const N = Math.max(state.criteria.length, 1);
+  const weights = {};
+
+  state.criteria.forEach((c, idx) => {
+    const rawWeight = (c.weight ?? 80) / 100;
+    const rank = c.rank ?? (idx + 1);
+    const woeAj = (1 - (rank / (N + 1))) * rawWeight;
+    const woePro = (rawWeight + woeAj) / 2;
+    weights[c.id] = { rawWeight, woeAj, woePro };
+  });
+
+  const results = state.options.map((opt) => {
+    let totalSimple = 0;
+    let totalWoePro = 0;
+    let isDisqualified = false;
+    let disqualifiedReason = '';
+
+    state.criteria.forEach((c) => {
+      const score = opt.scores[c.id] ?? 50;
+      totalSimple += score;
+
+      if (opt.dealbreakers && opt.dealbreakers[c.id]) {
+        isDisqualified = true;
+        disqualifiedReason = `No aceptable en: "${c.name}"`;
+      }
+
+      totalWoePro += score * weights[c.id].woePro;
+    });
+
+    return {
+      id: opt.id,
+      name: opt.name,
+      totalSimple: Math.round(totalSimple),
+      totalWoePro: Math.round(totalWoePro),
+      isDisqualified,
+      disqualifiedReason
+    };
+  });
+
+  results.sort((a, b) => {
+    if (a.isDisqualified && !b.isDisqualified) return 1;
+    if (!a.isDisqualified && b.isDisqualified) return -1;
+    return b.totalWoePro - a.totalWoePro;
+  });
+
+  return { results, weights };
+}
+
+function renderStep6(container) {
+  const { results } = calculateResults();
+  const winner = results.find(r => !r.isDisqualified) || results[0];
+  const maxScore = Math.max(...results.filter(r => !r.isDisqualified).map(r => r.totalWoePro), 1);
+  const secondPlace = results.filter(r => !r.isDisqualified)[1];
+
+  const advantageText = (secondPlace && secondPlace.totalWoePro > 0)
+    ? `+${Math.round(((winner.totalWoePro - secondPlace.totalWoePro) / secondPlace.totalWoePro) * 100)}% superior al 2º lugar`
+    : 'Líder indiscutible';
+
+  container.innerHTML = `
+    <div class="glass-panel rounded-3xl p-6 sm:p-10 fade-in border border-indigo-500/30">
+      <div class="text-center mb-6">
+        <span class="px-4 py-1 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          ${I18N.t('step6_badge')}
+        </span>
+        <h2 class="text-3xl sm:text-5xl font-black text-white tracking-tight mt-2">${I18N.t('step6_title')}</h2>
+        <p class="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+          ${I18N.t('step6_subtitle')}
+        </p>
+      </div>
+
+      <!-- Ganador destacado -->
+      ${winner && !winner.isDisqualified ? `
+        <div class="mb-8 p-6 rounded-3xl bg-gradient-to-r from-emerald-950/80 via-slate-900 to-cyan-950/80 border-2 border-emerald-400 text-center shadow-2xl relative">
+          <div class="text-3xl mb-1">👑</div>
+          <span class="text-[11px] font-black uppercase tracking-widest text-emerald-400">${I18N.t('chosen_option_label')}</span>
+          <h3 class="text-3xl sm:text-5xl font-black text-white mt-1">${escapeHtml(winner.name)}</h3>
+          <div class="mt-2 inline-flex items-center gap-2 bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full text-xs font-black border border-emerald-500/30">
+            <span>${winner.totalWoePro} pts WOE</span>
+            <span>·</span>
+            <span>${advantageText}</span>
+          </div>
+        </div>
+      ` : ''}
+
+      <!-- CÍRCULOS PROPORCIONALES AL VALOR -->
+      <div class="bg-slate-950/90 rounded-3xl p-6 sm:p-10 border border-slate-800 mb-8">
+        <div class="flex flex-wrap items-center justify-center gap-10 py-6 min-h-[340px]">
+          ${results.map((item, idx) => {
+            const isWinner = item.id === winner.id && !item.isDisqualified;
+            const ratio = item.isDisqualified ? 0.35 : (item.totalWoePro / maxScore);
+            const diameterPx = isWinner ? 270 : Math.max(90, Math.round(270 * ratio));
+
+            if (item.isDisqualified) {
+              return `
+                <div class="flex flex-col items-center">
+                  <div 
+                    style="width: 120px; height: 120px;" 
+                    class="rounded-full border-2 border-dashed border-red-500/80 bg-red-950/30 flex flex-col items-center justify-center p-2 text-center shadow-lg"
+                  >
+                    <span class="text-xs font-black text-red-300 line-through truncate max-w-[95px]">${escapeHtml(item.name)}</span>
+                    <span class="text-[8px] font-black text-red-400 uppercase tracking-widest mt-1">DESCALIFICADO</span>
+                  </div>
+                  <span class="text-[9px] text-red-400 mt-1 max-w-[120px] text-center font-bold">${item.disqualifiedReason}</span>
+                </div>
+              `;
+            }
+
+            return `
+              <div class="flex flex-col items-center bubble-sphere">
+                <div 
+                  style="width: ${diameterPx}px; height: ${diameterPx}px;" 
+                  class="rounded-full flex flex-col items-center justify-center p-4 text-center relative transition-all ${
+                    isWinner 
+                      ? 'winner-supreme bg-gradient-to-tr from-emerald-600 via-indigo-600 to-cyan-500 text-white ring-4 ring-emerald-400/50 shadow-2xl' 
+                      : 'bg-slate-900/90 border-2 border-cyan-400/40 text-slate-200 shadow-xl'
+                  }"
+                >
+                  ${isWinner ? '<span class="text-3xl mb-0.5">👑</span>' : ''}
+                  <span class="${isWinner ? 'text-xl font-black' : 'text-sm font-bold'} truncate max-w-[90%]">
+                    ${escapeHtml(item.name)}
+                  </span>
+                  <span class="${isWinner ? 'text-3xl sm:text-4xl font-black text-white mt-1' : 'text-xl font-black text-cyan-400 mt-0.5'}">
+                    ${item.totalWoePro}
+                  </span>
+                  <span class="text-[9px] font-bold opacity-75">pts WOE</span>
+                </div>
+                <span class="text-xs font-black ${isWinner ? 'text-emerald-400' : 'text-slate-400'} mt-3">
+                  #${idx + 1} (${Math.round(ratio * 100)}% del líder)
+                </span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Tabla Comparativa -->
+      <div class="bg-slate-900/80 rounded-2xl border border-slate-800 overflow-hidden mb-8">
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs text-slate-400 uppercase bg-slate-950/80 border-b border-slate-800">
+            <tr>
+              <th class="p-3.5">${I18N.t('table_rank')}</th>
+              <th class="p-3.5">${I18N.t('table_option')}</th>
+              <th class="p-3.5">${I18N.t('table_simple')}</th>
+              <th class="p-3.5 font-black text-cyan-400">${I18N.t('table_woe')}</th>
+              <th class="p-3.5">${I18N.t('table_status')}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800">
+            ${results.map((r, i) => `
+              <tr class="${r.id === winner.id && !r.isDisqualified ? 'bg-emerald-950/25 font-bold' : ''}">
+                <td class="p-3.5 text-slate-400 font-bold">#${i + 1}</td>
+                <td class="p-3.5 text-white font-black">${escapeHtml(r.name)}</td>
+                <td class="p-3.5 text-slate-300 font-bold">${r.totalSimple} pts</td>
+                <td class="p-3.5 font-black text-cyan-300">${r.totalWoePro} pts</td>
+                <td class="p-3.5">
+                  ${r.isDisqualified 
+                    ? `<span class="text-xs text-red-400 bg-red-950/60 px-2 py-0.5 rounded-full font-black border border-red-500/30">
+                        ${r.disqualifiedReason}
+                      </span>`
+                    : i === 0 
+                    ? `<span class="text-xs text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded-full font-black border border-emerald-500/30">${I18N.t('status_winner')}</span>`
+                    : `<span class="text-xs text-slate-400 font-bold">${I18N.t('status_valid')}</span>`
+                  }
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- BOTONES DE EXPORTACIÓN Y REDES SOCIALES (CON IMAGEN DE CÍRCULOS Y ENLACE A CHOSEN) -->
+      <div class="flex flex-col gap-4 pt-4 border-t border-slate-800">
+        
+        <!-- Fila de Exportación Visual a Redes -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Botón estrella: Compartir Imagen a Redes / WhatsApp -->
+          <button 
+            onclick="shareVerdictCardWithImage()" 
+            class="btn-electric flex-1 sm:flex-none px-6 py-3.5 rounded-2xl text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl"
+            title="Compartir tarjeta con la imagen de los círculos"
+          >
+            <span>📸</span> ${I18N.t('btn_share_image')}
+          </button>
+
+          <!-- Botón Descargar PNG -->
+          <button 
+            onclick="downloadVerdictCardImage()" 
+            class="btn-secondary flex-1 sm:flex-none px-5 py-3.5 rounded-2xl text-slate-200 font-black text-xs flex items-center justify-center gap-2"
+            title="Descargar imagen cuadrada HD para Instagram, WhatsApp o LinkedIn"
+          >
+            <span>💾</span> ${I18N.t('btn_download_image')}
+          </button>
+
+          <!-- Botón WhatsApp Directo -->
+          <button 
+            onclick="shareToWhatsAppDirect()" 
+            class="btn-secondary flex-1 sm:flex-none px-5 py-3.5 rounded-2xl text-emerald-400 border-emerald-500/40 hover:bg-emerald-950/40 font-black text-xs flex items-center justify-center gap-2"
+            title="Enviar resumen y enlace por WhatsApp"
+          >
+            <span>💬</span> ${I18N.t('btn_whatsapp')}
+          </button>
+
+          <!-- Botón Compartir en X / Twitter -->
+          <button 
+            onclick="shareToTwitterDirect()" 
+            class="btn-secondary flex-1 sm:flex-none px-5 py-3.5 rounded-2xl text-cyan-300 border-cyan-500/40 hover:bg-cyan-950/40 font-black text-xs flex items-center justify-center gap-2"
+            title="Publicar veredicto en X"
+          >
+            <span>🐦</span> ${I18N.t('btn_twitter')}
+          </button>
+
+          <!-- Exportar PDF -->
+          <button 
+            onclick="exportPDFReport()" 
+            class="btn-secondary flex-1 sm:flex-none px-4 py-3.5 rounded-2xl text-slate-400 font-bold text-xs flex items-center justify-center gap-1.5"
+          >
+            <span>📄</span> ${I18N.t('btn_pdf')}
+          </button>
+        </div>
+
+        <!-- Fila de Navegación -->
+        <div class="flex flex-col sm:flex-row justify-between items-center gap-3 pt-2">
+          <button onclick="setStep(5)" class="btn-secondary w-full sm:w-auto px-6 py-3 rounded-xl text-slate-300 text-xs font-bold">
+            ${I18N.t('btn_back')}
+          </button>
+
+          <button 
+            onclick="startNewDecision()" 
+            class="btn-secondary w-full sm:w-auto px-7 py-3 rounded-xl text-cyan-300 border-cyan-500/40 hover:border-cyan-400 font-black text-xs uppercase tracking-wider"
+          >
+            ${I18N.t('btn_new_decision')}
+          </button>
+        </div>
+
+      </div>
+    </div>
+  `;
+}
+
+// =========================================================================
+// GENERADOR DE TARJETA VISUAL DE CÍRCULOS EN CANVAS (1080x1080 HD)
+// =========================================================================
+function generateVerdictCardCanvas(callback) {
+  const { results } = calculateResults();
+  const winner = results.find(r => !r.isDisqualified) || results[0];
+  const maxScore = Math.max(...results.filter(r => !r.isDisqualified).map(r => r.totalWoePro), 1);
+  const secondPlace = results.filter(r => !r.isDisqualified)[1];
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const ctx = canvas.getContext('2d');
+
+  // 1. Fondo oscuro con gradiente premium
+  const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
+  bgGrad.addColorStop(0, '#060913');
+  bgGrad.addColorStop(0.5, '#0d1326');
+  bgGrad.addColorStop(1, '#060913');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1080, 1080);
+
+  // Resplandores ambientales de fondo
+  const glow1 = ctx.createRadialGradient(200, 200, 20, 200, 200, 500);
+  glow1.addColorStop(0, 'rgba(99, 102, 241, 0.25)');
+  glow1.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow1;
+  ctx.fillRect(0, 0, 1080, 1080);
+
+  const glow2 = ctx.createRadialGradient(880, 880, 20, 880, 880, 450);
+  glow2.addColorStop(0, 'rgba(6, 182, 212, 0.22)');
+  glow2.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow2;
+  ctx.fillRect(0, 0, 1080, 1080);
+
+  // 2. Encabezado de Marca CHOSEN
+  // Logo box
+  ctx.fillStyle = '#6366f1';
+  roundRect(ctx, 60, 55, 55, 55, 16, true);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 24px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('CH', 73, 91);
+
+  // Título CHOSEN
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 32px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('CHOSEN', 130, 85);
+
+  // Slogan
+  ctx.fillStyle = '#06b6d4';
+  ctx.font = '800 16px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(I18N.t('slogan'), 132, 105);
+
+  // Badge de Veredicto
+  ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
+  ctx.strokeStyle = '#10b981';
+  ctx.lineWidth = 2;
+  roundRect(ctx, 810, 60, 210, 44, 22, true, true);
+  ctx.fillStyle = '#34d399';
+  ctx.font = '900 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('VEREDICTO FINAL', 835, 88);
+
+  // Línea divisoria superior
+  ctx.strokeStyle = 'rgba(51, 65, 85, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(60, 135);
+  ctx.lineTo(1020, 135);
+  ctx.stroke();
+
+  // 3. Pregunta o Dilema
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('DILEMA EVALUADO:', 60, 175);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 30px "Plus Jakarta Sans", sans-serif';
+  wrapText(ctx, `"${state.question}"`, 60, 215, 960, 40);
+
+  // 4. Tarjeta del Ganador
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.strokeStyle = '#10b981';
+  ctx.lineWidth = 2.5;
+  roundRect(ctx, 60, 280, 960, 110, 28, true, true);
+
+  ctx.fillStyle = '#10b981';
+  ctx.font = '900 13px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('👑  OPCIÓN ELEGIDA (LÍDER):', 90, 318);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 36px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(winner.name, 90, 362);
+
+  const diffText = (secondPlace && secondPlace.totalWoePro > 0)
+    ? `+${Math.round(((winner.totalWoePro - secondPlace.totalWoePro) / secondPlace.totalWoePro) * 100)}% superior`
+    : 'Líder indiscutible';
+
+  ctx.fillStyle = '#06b6d4';
+  ctx.font = '900 24px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(`${winner.totalWoePro} pts WOE · ${diffText}`, 620, 350);
+
+  // 5. CÍRCULOS PROPORCIONALES DE VALOR (Renderizado en Canvas)
+  const displayResults = results.slice(0, 4); // Hasta 4 opciones principales
+  const totalOpts = displayResults.length;
+  const startY = 650;
+  const stepX = 960 / (totalOpts + 1);
+
+  displayResults.forEach((item, idx) => {
+    const isWin = item.id === winner.id && !item.isDisqualified;
+    const ratio = item.isDisqualified ? 0.35 : (item.totalWoePro / maxScore);
+    const radius = isWin ? 115 : Math.max(45, Math.round(115 * ratio));
+    const cx = 60 + stepX * (idx + 1);
+    const cy = startY;
+
+    // Resplandor del ganador
+    if (isWin) {
+      const winHalo = ctx.createRadialGradient(cx, cy, radius * 0.4, cx, cy, radius * 1.5);
+      winHalo.addColorStop(0, 'rgba(16, 185, 129, 0.4)');
+      winHalo.addColorStop(1, 'transparent');
+      ctx.fillStyle = winHalo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Círculo
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+
+    if (item.isDisqualified) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.15)';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 8]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (isWin) {
+      const circleGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+      circleGrad.addColorStop(0, '#10b981');
+      circleGrad.addColorStop(0.5, '#6366f1');
+      circleGrad.addColorStop(1, '#06b6d4');
+      ctx.fillStyle = circleGrad;
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 4;
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 2.5;
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Textos dentro del círculo
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = isWin ? '900 20px "Plus Jakarta Sans", sans-serif' : '800 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(item.name.substring(0, 16), cx, cy - 8);
+
+    ctx.font = isWin ? '900 28px "Plus Jakarta Sans", sans-serif' : '900 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = isWin ? '#ffffff' : '#06b6d4';
+    ctx.fillText(`${item.totalWoePro} pts`, cx, cy + 24);
+
+    // Etiqueta debajo del círculo
+    ctx.fillStyle = isWin ? '#34d399' : '#94a3b8';
+    ctx.font = '800 14px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(isWin ? '👑 #1 Ganador' : `#${idx + 1} (${Math.round(ratio * 100)}%)`, cx, cy + radius + 32);
+    ctx.textAlign = 'left';
+  });
+
+  // 6. Pie de tarjeta con enlace a CHOSEN
+  ctx.strokeStyle = 'rgba(51, 65, 85, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(60, 940);
+  ctx.lineTo(1020, 940);
+  ctx.stroke();
+
+  // Tarjeta de llamado a la acción con link
+  ctx.fillStyle = '#06b6d4';
+  ctx.font = '900 22px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('🎯 Toma la decisión correcta en: https://chosenapp.com', 60, 990);
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('CHOSEN · Think Smart. Choose Right. · chosenapp.com', 60, 1020);
+
+  if (callback) callback(canvas);
+}
+
+// Helper para redondear rectángulos en Canvas
+function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+  if (fill) ctx.fill();
+  if (stroke) ctx.stroke();
+}
+
+// Helper para salto de línea en Canvas
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+  const words = text.split(' ');
+  let line = '';
+  for (let n = 0; n < words.length; n++) {
+    const testLine = line + words[n] + ' ';
+    const metrics = ctx.measureText(testLine);
+    if (metrics.width > maxWidth && n > 0) {
+      ctx.fillText(line, x, y);
+      line = words[n] + ' ';
+      y += lineHeight;
+    } else {
+      line = testLine;
+    }
+  }
+  ctx.fillText(line, x, y);
+}
+
+// Compartir tarjeta visual de imagen en WhatsApp, Instagram Stories, X o redes
+function shareVerdictCardWithImage() {
+  playSound('pop');
+  const { results } = calculateResults();
+  const winner = results.find(r => !r.isDisqualified) || results[0];
+  const appUrl = window.location.href.startsWith('http') ? window.location.origin : 'https://chosenapp.com';
+
+  const shareText = `🎯 Decisión resuelta con CHOSEN:\n❓ "${state.question}"\n👑 Ganador: ${winner.name} (${winner.totalWoePro} pts WOE).\n\n👉 Toma tus decisiones con certeza en: ${appUrl}`;
+
+  generateVerdictCardCanvas((canvas) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], 'chosen-veredicto.png', { type: 'image/png' });
+
+      // Si el navegador soporta compartir archivos por la Web Share API nativa (Móviles)
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({
+          files: [file],
+          title: 'CHOSEN - Veredicto Final',
+          text: shareText
+        }).catch(() => {});
+      } else {
+        // En escritorio o navegadores sin soporte de share con archivos:
+        // Descargar la imagen y copiar el texto al portapapeles
+        downloadVerdictCardImage();
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(shareText);
+        }
+        showToast('📸 ¡Imagen descargada y texto con enlace copiado para compartir!');
+      }
+    }, 'image/png');
+  });
+}
+
+// Descargar imagen PNG del veredicto directamente
+function downloadVerdictCardImage() {
+  playSound('pop');
+  generateVerdictCardCanvas((canvas) => {
+    const link = document.createElement('a');
+    link.download = 'chosen-veredicto.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('💾 Tarjeta de veredicto descargada con éxito.');
+  });
+}
+
+// Compartir en WhatsApp con texto formateado y link
+function shareToWhatsAppDirect() {
+  playSound('pop');
+  const { results } = calculateResults();
+  const winner = results.find(r => !r.isDisqualified) || results[0];
+  const appUrl = window.location.href.startsWith('http') ? window.location.origin : 'https://chosenapp.com';
+
+  let text = `🎯 *CHOSEN - VEREDICTO FINAL*\n`;
+  text += `❓ *Pregunta:* ${state.question}\n\n`;
+  text += `👑 *GANADOR:* ${winner.name} (${winner.totalWoePro} pts WOE)\n\n`;
+  text += `📊 *Ranking de opciones:*\n`;
+
+  results.forEach((r, idx) => {
+    if (r.isDisqualified) {
+      text += `🚫 #${idx + 1} ${r.name}: DESCALIFICADO\n`;
+    } else {
+      text += `• #${idx + 1} ${r.name}: ${r.totalWoePro} pts\n`;
+    }
+  });
+
+  text += `\n👉 *Think Smart. Choose Right. en:* ${appUrl}`;
+
+  const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+  window.open(whatsappUrl, '_blank');
+}
+
+// Compartir en X / Twitter con texto y link
+function shareToTwitterDirect() {
+  playSound('pop');
+  const { results } = calculateResults();
+  const winner = results.find(r => !r.isDisqualified) || results[0];
+  const appUrl = window.location.href.startsWith('http') ? window.location.origin : 'https://chosenapp.com';
+
+  const tweetText = `🎯 Decisión resuelta con CHOSEN: "${state.question}"\n👑 Ganador: ${winner.name} (${winner.totalWoePro} pts).\n\nDecide con certeza 👇`;
+  const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(appUrl)}`;
+  window.open(twitterUrl, '_blank');
+}
+
+function exportPDFReport() {
+  playSound('pop');
+  window.print();
+}
+
+function triggerWinnerConfetti() {
+  if (typeof confetti === 'function') {
+    confetti({
+      particleCount: 110,
+      spread: 80,
+      origin: { y: 0.6 }
+    });
+  }
+}
+
+function startNewDecision() {
+  playSound('click');
+  if (!state.usage.isPro && state.usage.freeRemaining <= 0) {
+    openPaywallModal('Completaste tus 2 decisiones de prueba gratis. Desbloquea un pase para continuar.');
+    return;
+  }
+  state.currentStep = 1;
+  state.question = '';
+  state.criteria = [];
+  state.options = [];
+  renderApp();
+}
+
+function closeAIModal() {
+  const modal = document.getElementById('ai-modal');
+  if (modal) modal.remove();
+}
+
+// =========================================================================
+// MODAL DE MONETIZACIÓN
+// =========================================================================
+function openPaywallModal(message) {
+  playSound('pop');
+  let modal = document.getElementById('paywall-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'paywall-modal';
+    document.body.appendChild(modal);
+  }
+
+  modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md fade-in';
+  modal.innerHTML = `
+    <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-8 border border-indigo-500/40 shadow-2xl relative text-center">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg p-2 font-black">
+        ✕
+      </button>
+
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-500/10 text-amber-400 border border-amber-500/30 mb-3">
+        DESBLOQUEA TUS DECISIONES
+      </span>
+      <h3 class="text-2xl font-black text-white">Elige tu Plan en CHOSEN</h3>
+      <p class="text-xs text-slate-300 mt-2 mb-6">
+        ${escapeHtml(message || 'Claridad mental y decisiones respaldadas en números.')}
+      </p>
+
+      <div class="space-y-3 text-left">
+        <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 hover:border-indigo-500/50 transition-all flex items-center justify-between">
+          <div>
+            <div class="font-bold text-white text-sm">Pase Individual</div>
+            <div class="text-xs text-slate-400">1 decisión completa con reporte e imagen</div>
+          </div>
+          <button onclick="simulatePurchase('single', 1)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-sm border border-slate-700">
+            $1.99 USD
+          </button>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-950/90 to-slate-900 border-2 border-cyan-400 transition-all flex items-center justify-between relative shadow-lg">
+          <span class="absolute -top-2.5 right-4 bg-cyan-400 text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+            Más Popular
+          </span>
+          <div>
+            <div class="font-bold text-white text-sm">Pack de 5 Decisiones</div>
+            <div class="text-xs text-cyan-300">$1.00 por decisión</div>
+          </div>
+          <button onclick="simulatePurchase('pack', 5)" class="btn-electric px-4 py-2 rounded-xl text-slate-950 font-black text-sm">
+            $4.99 USD
+          </button>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-900 border border-amber-500/40 hover:border-amber-500 transition-all flex items-center justify-between">
+          <div>
+            <div class="font-bold text-amber-300 text-sm">Acceso Pro Ilimitado</div>
+            <div class="text-xs text-slate-400">Decisiones ilimitadas para siempre</div>
+          </div>
+          <button onclick="simulatePurchase('pro', 999)" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black text-sm shadow-md">
+            $19.99 USD
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-6 text-[11px] text-slate-500">
+        Pagos seguros compatibles con Apple Pay, Google Pay y Tarjetas Internacionales (Stripe / Lemon Squeezy).
+      </div>
+    </div>
+  `;
+}
+
+function closePaywallModal() {
+  const modal = document.getElementById('paywall-modal');
+  if (modal) modal.remove();
+}
+
+function simulatePurchase(type, amount) {
+  playSound('victory');
+  if (type === 'pro') {
+    state.usage.isPro = true;
+  } else {
+    state.usage.freeRemaining += amount;
+  }
+  saveUsage();
+  closePaywallModal();
+  showToast('¡Pago procesado con éxito! Decisiones desbloqueadas.');
+  renderApp();
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}

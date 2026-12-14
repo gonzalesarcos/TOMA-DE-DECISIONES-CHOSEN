@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<div id="steps-progress"></div>
+<div id="step-content"></div>
+<div id="usage-badge"></div>
+<button id="sound-toggle-btn"></button>
+<span id="header-slogan"></span>
+<span id="footer-slogan"></span>
+<select id="lang-select"></select>
+<script src="app.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+    try {
+        console.log('TEST_LOG: Initial step:', state.currentStep);
+        const input = document.getElementById('input-question');
+        console.log('TEST_LOG: Found input:', !!input);
+        if (input) {
+            input.value = 'QUE AUTO COMPRO';
+            input.dispatchEvent(new Event('input'));
+        }
+        console.log('TEST_LOG: State question:', state.question);
+        setStep(2);
+        console.log('TEST_LOG: Step after setStep(2):', state.currentStep);
+    } catch (e) {
+        console.error('TEST_ERROR:', e.message, e.stack);
+    }
+});
+</script>
+</body>
+</html>
